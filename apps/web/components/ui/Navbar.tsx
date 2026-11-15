@@ -5,7 +5,7 @@
 "use client";
 
 import Link from "next/link";
-import { Zap, Command, Bell, Plus, Wifi, Search } from "lucide-react";
+import { Zap,  Bell, Plus,  } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { ThemeToggle } from "@/components/ui/Themetoggle";
 
@@ -47,17 +47,7 @@ export function Navbar() {
 
         {/* Right: status, icons, theme, declare, user */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
-          <span className="hidden items-center gap-1.5 rounded-lg border border-ok/30 bg-ok/10 px-2.5 py-1 text-xs font-medium text-ok lg:flex">
-            <Wifi className="h-3.5 w-3.5" />
-            Live
-          </span>
-          <button
-            type="button"
-            aria-label="Command menu"
-            className="hidden h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:flex"
-          >
-            <Command className="h-[18px] w-[18px]" />
-          </button>
+         
           <button
             type="button"
             aria-label="Notifications"
