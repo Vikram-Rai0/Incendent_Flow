@@ -1,50 +1,75 @@
-// components/ui/ThemeToggle.tsx
-// Switches between light and dark by toggling the "dark" class on <html>.
-// The saved choice is applied before first paint by the inline script in app/layout.tsx.
+// components/ui/Themetoggle.tsx
+// Three-way theme control: Light, Dark, System.
+// Works without a page reload and remembers the choice (see lib/theme.ts).
 
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { Moon, Sun } from "lucide-react";
+import { useSyncExternalStore, type KeyboardEvent } from "react";
+import { Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
+import {
+  getPreference,
+  getServerPreference,
+  setPreference,
+  subscribe,
+  type ThemePreference,
+} from "@/lib/theme";
 
-export const THEME_KEY = "theme";
+export { THEME_KEY } from "@/lib/theme";
 
-function subscribe(onChange: () => void) {
-  const observer = new MutationObserver(onChange);
-  observer.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ["class"],
-  });
-  return () => observer.disconnect();
-}
-
-const getSnapshot = () => document.documentElement.classList.contains("dark");
-const getServerSnapshot = () => true; // dark is the default theme
+const OPTIONS: { value: ThemePreference; label: string; icon: LucideIcon }[] = [
+  { value: "light", label: "Light", icon: Sun },
+  { value: "system", label: "System", icon: Monitor },
+  { value: "dark", label: "Dark", icon: Moon },
+];
 
 export function ThemeToggle({ className = "" }: { className?: string }) {
-  const isDark = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const pref = useSyncExternalStore(subscribe, getPreference, getServerPreference);
 
-  function toggle() {
-    const next = !isDark;
-    const root = document.documentElement;
-    root.classList.toggle("dark", next);
-    root.style.colorScheme = next ? "dark" : "light";
-    try {
-      localStorage.setItem(THEME_KEY, next ? "dark" : "light");
-    } catch {
-      // storage can be blocked (private mode); the toggle still works for this visit
-    }
+  // Radio-group keys: arrows move the selection and the focus together
+  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    const dir =
+      e.key === "ArrowRight" || e.key === "ArrowDown"
+        ? 1
+        : e.key === "ArrowLeft" || e.key === "ArrowUp"
+          ? -1
+          : 0;
+    if (!dir) return;
+    e.preventDefault();
+    const i = OPTIONS.findIndex((o) => o.value === pref);
+    const next = (i + dir + OPTIONS.length) % OPTIONS.length;
+    setPreference(OPTIONS[next].value);
+    e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
   }
 
   return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-      title={isDark ? "Switch to light mode" : "Switch to dark mode"}
-      className={`flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground ${className}`}
+    <div
+      role="radiogroup"
+      aria-label="Color theme"
+      onKeyDown={onKeyDown}
+      className={`inline-flex rounded-md border border-border bg-field p-0.5 ${className}`}
     >
-      {isDark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
-    </button>
+      {OPTIONS.map(({ value, label, icon: Icon }) => {
+        const selected = pref === value;
+        return (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            aria-label={label}
+            title={label}
+            tabIndex={selected ? 0 : -1}
+            onClick={() => setPreference(value)}
+            className={`flex h-7 w-7 items-center justify-center rounded-[3px] transition-colors pointer-coarse:h-11 pointer-coarse:w-11 ${
+              selected
+                ? "bg-foreground text-background"
+                : "text-muted-foreground hover:bg-accent hover:text-foreground"
+            }`}
+          >
+            <Icon className="h-3.5 w-3.5 pointer-coarse:h-4 pointer-coarse:w-4" aria-hidden />
+          </button>
+        );
+      })}
+    </div>
   );
 }
