@@ -6,7 +6,8 @@ import { createServer } from "http";
 import { Server } from "socket.io";
 
 import { requireAuth, } from "./middleware/auth.middleware";
-import { registerHandler, loginHandler, refreshHandler, logoutHandler } from "./modules/auth/auth.controller";
+import { adminRegisterLimiter, forgotPasswordEmailLimiter, forgotPasswordIpLimiter, loginLimiter, resetPasswordLimiter } from "./middleware/rateLimit";
+import { registerHandler, loginHandler, refreshHandler, logoutHandler, forgotPasswordHandler, resetPasswordHandler, registerAdminHandler } from "./modules/auth/auth.controller";
 import { claimTaskHandler,completeTaskHandler } from "./modules/tasks/tasks.controller";
 import { requireIncidentAccess,requireTaskAccess } from "./middleware/access.middleware";
 import {
@@ -55,7 +56,10 @@ app.use(cookieParser());
 // REST routes
 app.get("/health", (_req, res) => res.status(200).json({ status: "OK" }));
 app.post("/auth/register", registerHandler);
-app.post("/auth/login", loginHandler);
+app.post("/auth/register-admin", adminRegisterLimiter, registerAdminHandler);
+app.post("/auth/forgot-password", forgotPasswordIpLimiter, forgotPasswordEmailLimiter, forgotPasswordHandler);
+app.post("/auth/reset-password", resetPasswordLimiter, resetPasswordHandler);
+app.post("/auth/login", loginLimiter, loginHandler);
 app.post("/auth/refresh", refreshHandler);
 app.post("/auth/logout", requireAuth, logoutHandler);
 

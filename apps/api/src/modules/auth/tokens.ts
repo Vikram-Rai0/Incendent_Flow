@@ -11,7 +11,7 @@ export interface AccessTokenPayload {
 }
 
 export function signAccessToken(payload: AccessTokenPayload) {
-    return jwt.sign(payload, ACCESS_SECRET, { expiresIn: "2H" });
+    return jwt.sign(payload, ACCESS_SECRET, { expiresIn: "15m" });
 }
 
 export function signRefreshToken(payload: { userId: string; tokenVersion: number }) {
