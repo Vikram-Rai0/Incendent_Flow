@@ -54,9 +54,9 @@ export default function LoginPage() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-3.5 mt-8">
+      <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
         {/* Email field */}
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <label htmlFor="email" className={labelClass}>
             Work email
           </label>
@@ -73,15 +73,14 @@ export default function LoginPage() {
         </div>
 
         {/* Password field */}
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <label htmlFor="password" className={labelClass}>
               Password
             </label>
-            {/* No reset-password route exists yet, so this is a non-navigating placeholder */}
-            <span className="cursor-default text-xs text-primary">
+            <Link href="/forgot-password" className="text-xs font-medium text-primary hover:underline">
               Forgot password?
-            </span>
+            </Link>
           </div>
           <div className="relative">
             <input
@@ -98,7 +97,7 @@ export default function LoginPage() {
               type="button"
               onClick={() => setShowPassword((v) => !v)}
               aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+              className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground"
             >
               {showPassword ? (
                 <EyeOff className="h-4 w-4" />
@@ -122,7 +121,7 @@ export default function LoginPage() {
       {/* Link to register */}
       <p className="mt-6 text-center text-sm text-muted-foreground">
         New to IncidentFlow?{" "}
-        <Link href="/register" className="text-primary hover:text-primary/80">
+        <Link href="/register" className="font-medium text-primary hover:underline">
           Create an account
         </Link>
       </p>

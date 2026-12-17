@@ -4,6 +4,7 @@
 
 "use client";
 
+import { useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth.store";
 import { authApi } from "@/lib/api";
@@ -34,6 +35,13 @@ export function useAuth() {
     router.push("/dashboard");
   }
 
+  async function registerAdmin(email: string, password: string, name: string, inviteCode: string) {
+    await authApi.registerAdmin(email, password, name, inviteCode);
+    const result = await authApi.login(email, password);
+    setAuth(result.user, result.accessToken);
+    router.push("/dashboard");
+  }
+
   // Log the user out
   // Calls the API (which clears the cookie), clears the store, redirects to login
   async function logout() {
@@ -48,7 +56,7 @@ export function useAuth() {
 
   // Called on page load to silently restore the session
   // Uses the httpOnly refresh cookie — user never sees a login screen
-  async function refreshSession(): Promise<boolean> {
+  const refreshSession = useCallback(async (): Promise<boolean> => {
     try {
       const result = await authApi.refresh();
       setAuth(result.user, result.accessToken);
@@ -57,7 +65,7 @@ export function useAuth() {
       clearAuth();
       return false; // no valid session, user needs to login
     }
-  }
+  }, [clearAuth, setAuth]);
 
   return {
     user,
@@ -65,6 +73,7 @@ export function useAuth() {
     isAuthenticated,
     login,
     register,
+    registerAdmin,
     logout,
     refreshSession,
   };

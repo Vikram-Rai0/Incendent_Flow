@@ -3,28 +3,47 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const { refreshSession } = useAuth();
+function waitsForSession(pathname: string) {
+  return pathname.startsWith("/dashboard") || pathname.startsWith("/incidents");
+}
 
-  // "ready" = we have finished checking whether there is a valid session
-  const [ready, setReady] = useState(false);
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={<SessionLoading />}>
+      <AuthGate>{children}</AuthGate>
+    </Suspense>
+  );
+}
+
+function AuthGate({ children }: { children: React.ReactNode }) {
+  const { refreshSession } = useAuth();
+  const pathname = usePathname();
+
+  // Public pages render immediately. Signed-in sections wait so a reload
+  // does not flash the login redirect before the refresh cookie is checked.
+  const [ready, setReady] = useState(() => !waitsForSession(pathname));
 
   useEffect(() => {
-    refreshSession().finally(() => setReady(true));
-  }, []);
+    void refreshSession().finally(() => setReady(true));
+  }, [refreshSession]);
 
   // Without this wait, a logged-in user would flash the login redirect
   // for a moment on every reload.
   if (!ready) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <p className="text-muted-foreground text-sm">Loading...</p>
-      </div>
-    );
+    return <SessionLoading />;
   }
 
   return <>{children}</>;
+}
+
+function SessionLoading() {
+  return (
+    <div role="status" aria-live="polite" className="flex min-h-screen items-center justify-center bg-background">
+      <p className="text-sm text-muted-foreground">Restoring your session...</p>
+    </div>
+  );
 }
