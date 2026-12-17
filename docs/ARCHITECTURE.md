@@ -62,7 +62,7 @@ Express 5 forwards errors thrown in async handlers to error middleware, so handl
 
 | Area | Role |
 |---|---|
-| `app/` | Routes: `/login`, `/register`, `/dashboard`, `/incidents`, `/incidents/new`, `/incidents/[id]` |
+| `app/` | Routes: `/login`, `/register`, `/register/admin`, `/forgot-password`, `/reset-password`, `/dashboard`, `/incidents`, `/incidents/new`, `/incidents/[id]` |
 | `lib/api.ts` | The only place that calls the REST API. Adds the bearer token, sends cookies, throws `ApiError` with the HTTP status |
 | `store/auth.store.ts` | User and access token, held in memory only (nothing is persisted to storage) |
 | `store/incident.store.ts` | State of the open incident room, updated by socket events |
@@ -75,7 +75,10 @@ Express 5 forwards errors thrown in async handlers to error middleware, so handl
 - Passwords are hashed with bcrypt (cost 12).
 - **Access token**: JWT, 15 minutes, payload `{ userId, role, tokenVersion }`, kept in memory on the client.
 - **Refresh token**: JWT, 7 days, in an httpOnly cookie that JavaScript cannot read. It is signed with a different secret from the access token, so one cannot be used as the other.
-- **Revocation**: both tokens carry the user's `tokenVersion`. `requireAuth` compares it with the database on every request. Logout increments it, which invalidates all of that user's tokens immediately, without a session table.
+- **Revocation**: both tokens carry the user's `tokenVersion`. `requireAuth` compares it with the database on every request. Logout and a completed password reset increment it, which invalidates all of that user's tokens immediately, without a session table.
+- **Password reset**: `POST /auth/forgot-password` emails a 32-byte token (Resend). PostgreSQL stores only the SHA-256 hash, with a 30-minute expiry. New email links carry the token in the URL fragment, not in the HTTP request; the reset page also sends a `no-referrer` policy and supports older query-string links. `POST /auth/reset-password` accepts the token once, inside a transaction, then bumps `tokenVersion`. The forgot-password response does not say whether the email exists. Limits: 5 requests per 15 minutes per IP, 3 per hour per email, and 10 resets per 15 minutes per IP.
+- **Admin registration**: `POST /auth/register-admin` checks `ADMIN_INVITE_CODE` with SHA-256 and `timingSafeEqual`, then creates an `ADMIN`. Limited to 5 attempts per 15 minutes per IP. If the variable is unset, registration is refused for everyone.
+- **Login**: `POST /auth/login` returns the same error for an unknown email and a wrong password, and is limited to 10 attempts per 15 minutes per IP.
 - Login returns the same error for an unknown email and a wrong password, so the endpoint does not reveal which emails exist.
 - Passwords hashes are never returned by the API.
 

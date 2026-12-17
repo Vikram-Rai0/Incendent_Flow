@@ -8,6 +8,7 @@ PostgreSQL 16, managed with Prisma 7. The schema is `apps/api/prisma/schema.pris
 erDiagram
   User ||--o{ IncidentResponder : "member via"
   User |o--o{ TimelineEvent : "acts in"
+  User ||--o{ PasswordResetToken : "resets via"
   Incident ||--o{ IncidentResponder : has
   Incident ||--o{ Task : has
   Incident ||--o{ Comment : has
@@ -21,6 +22,14 @@ erDiagram
     string name
     Role role
     int tokenVersion
+    datetime createdAt
+  }
+  PasswordResetToken {
+    string id PK
+    string userId FK
+    string tokenHash UK
+    datetime expiresAt
+    datetime usedAt
     datetime createdAt
   }
   Incident {
@@ -90,7 +99,12 @@ erDiagram
 ## Models
 
 ### User
-An account. `email` is unique. `passwordHash` is a bcrypt hash and is never returned by the API. `tokenVersion` starts at 0 and is incremented on logout; tokens carrying an older value are rejected.
+An account. `email` is unique. `passwordHash` is a bcrypt hash and is never returned by the API. `tokenVersion` starts at 0 and is incremented on logout and on a completed password reset; tokens carrying an older value are rejected.
+
+### PasswordResetToken
+A single-use password reset. `tokenHash` is the SHA-256 hex of the emailed token. `expiresAt` is 30 minutes after it is issued. `usedAt` is set when the token is spent, and when a newer reset is issued or the password is changed. The raw token is not stored.
+
+The `20261217180000_password_reset_token` migration creates this table, its unique token-hash index, the user lookup index, and a cascading foreign key to `User`.
 
 ### Incident
 The central record. `status` defaults to `DETECTED` and only changes through the state machine. `commanderId` is nullable (nothing assigns it yet). `createdBy` is the creator's user id. `resolvedAt` and `resolutionNote` are set when the incident is resolved.
@@ -129,6 +143,7 @@ Real foreign keys (enforced by the database):
 | `IncidentResponder.userId` | `User.id` | |
 | `Task.incidentId`, `Comment.incidentId`, `Decision.incidentId`, `TimelineEvent.incidentId` | `Incident.id` | |
 | `TimelineEvent.actorId` | `User.id` | optional |
+| `PasswordResetToken.userId` | `User.id` | cascade delete |
 
 Plain string references (no foreign key; the services check them and the API resolves names with a batched lookup):
 
@@ -142,6 +157,7 @@ Beyond the primary keys and the unique `User.email`:
 |---|---|
 | `Task(incidentId)`, `Comment(incidentId)`, `Decision(incidentId)` | Loading one incident's rows |
 | `TimelineEvent(incidentId, createdAt)` | The ordered timeline |
+| `PasswordResetToken.tokenHash` unique, `(userId)` | Lookup and cleanup of reset links |
 | `IncidentResponder(userId)` | Listing the incidents a user belongs to |
 
 ## Derived data (not stored)
