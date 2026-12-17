@@ -16,7 +16,9 @@ Base URL (local): `http://localhost:<PORT>` (the code default is 4000). All bodi
 | 401 | Missing, invalid or expired token; or the session was revoked |
 | 403 | Authenticated but not allowed on this incident |
 | 404 | Incident, task or user not found |
-| 409 | Conflict: lost a race, or an illegal status change |
+| 409 | Conflict: lost a race, an illegal status change, or an email already registered |
+| 429 | Too many attempts on login, password reset or admin registration |
+| 503 | Password reset email or admin registration is not configured |
 
 Errors from the auth middleware: `Missing or invalid Authorization header`, `Invalid or expired token`, `Session no longer valid`. Access middleware: `You do not have access to this incident` (403), `Task not found` (404).
 
@@ -25,7 +27,10 @@ Errors from the auth middleware: `Missing or invalid Authorization header`, `Inv
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | GET | `/health` | none | Health check |
-| POST | `/auth/register` | none | Create an account |
+| POST | `/auth/register` | none | Create a responder account |
+| POST | `/auth/register-admin` | none | Create an admin account with an invite code |
+| POST | `/auth/forgot-password` | none | Email a single-use reset link |
+| POST | `/auth/reset-password` | none | Set a new password and revoke sessions |
 | POST | `/auth/login` | none | Log in |
 | POST | `/auth/refresh` | refresh cookie | New access token |
 | POST | `/auth/logout` | bearer | Revoke all tokens for the user |
@@ -62,11 +67,39 @@ Body: `{ "email": "alex@example.com", "password": "at-least-8-chars", "name": "A
 ```
 Errors: **400** invalid input (`{ "error": "Invalid input", "details": { ... } }`), **409** `An account with this email already exists`.
 
+Creates a `RESPONDER`. Admin accounts use the endpoint below.
+
+### POST /auth/register-admin
+Body: `{ "email", "password", "name", "inviteCode" }` with the same limits as register, plus a non-empty invite code.
+
+The code is compared with `ADMIN_INVITE_CODE` using a SHA-256 digest and `timingSafeEqual`. Requests are limited to 5 per 15 minutes per IP.
+
+**201** same user shape as register, with `"role": "ADMIN"`.
+Errors: **400** invalid input, **403** `Invalid invite code`, **409** email already registered, **429** `Too many attempts. Try again later.`, **503** `Admin registration is not available` when `ADMIN_INVITE_CODE` is unset.
+
+### POST /auth/forgot-password
+Body: `{ "email": "alex@example.com" }`
+
+**200** always `{ "message": "If an account exists for that email, a reset link is on its way." }` when email is configured, whether or not the account exists. The raw token is emailed once (Resend) and only its SHA-256 hash is stored. It expires in 30 minutes. A newer request deletes unused tokens for that user.
+
+New email links put the token in the URL fragment, which is not sent to the web server. The page also accepts older query-string links and sends a `no-referrer` policy to avoid forwarding them.
+
+Limited to 5 requests per 15 minutes per IP and 3 per hour per email. If delivery fails, the endpoint still returns the same generic response to avoid revealing whether the email belongs to an account; the API logs the failure.
+Errors: **400** invalid input, **429**, **503** `Password reset email is not configured`.
+
+### POST /auth/reset-password
+Body: `{ "token": "<from the email>", "password": "at-least-8-chars" }`
+
+**200** `{ "message": "Password updated. Sign in with the new password." }`
+The token is single-use. A successful reset increments `tokenVersion`, so existing access and refresh tokens stop working. Other unused reset tokens for that user are marked used.
+Errors: **400** invalid input, or `This reset link is invalid or has expired`, **429** (10 per 15 minutes per IP).
+
 ### POST /auth/login
 Body: `{ "email": "...", "password": "..." }`
 
-**200** returns `{ "accessToken": "<jwt>", "user": { ... } }` and sets an httpOnly `refreshToken` cookie (7 days).
-Errors: **400** invalid input, **401** `Invalid email or password` (same message whether the email or the password is wrong).
+**200** returns `{ "accessToken": "<jwt>", "user": { ... } }` and sets an httpOnly `refreshToken` cookie (7 days). Access tokens expire after 15 minutes.
+Limited to 10 attempts per 15 minutes per IP.
+Errors: **400** invalid input, **401** `Invalid email or password` (same message whether the email or the password is wrong), **429** too many attempts.
 
 ### POST /auth/refresh
 No body. Requires the `refreshToken` cookie.
