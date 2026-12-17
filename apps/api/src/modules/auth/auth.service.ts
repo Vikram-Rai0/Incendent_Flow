@@ -1,12 +1,30 @@
+import { createHash, randomBytes, timingSafeEqual } from "crypto";
 import { Prisma } from "@prisma/client";
 import bcrypt from "bcrypt";
 import { prisma } from "../../db/prisma";
 import { signAccessToken, signRefreshToken } from "./tokens";
 import { verifyRefreshToken } from "./tokens";
+import { sendPasswordResetEmail } from "./mailer";
 
 const SALT_ROUNDS = 12;
+const RESET_TTL_MS = 30 * 60 * 1000;
 
-export async function registerUser(email: string, password: string, name: string) {
+function safeEqual(left: string, right: string) {
+  const a = createHash("sha256").update(left).digest();
+  const b = createHash("sha256").update(right).digest();
+  return timingSafeEqual(a, b);
+}
+
+function hashResetToken(rawToken: string) {
+  return createHash("sha256").update(rawToken).digest("hex");
+}
+
+async function createAccount(
+  email: string,
+  password: string,
+  name: string,
+  role: "ADMIN" | "RESPONDER",
+) {
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
     return { outcome: "conflict" as const };
@@ -16,13 +34,92 @@ export async function registerUser(email: string, password: string, name: string
 
   try {
     const user = await prisma.user.create({
-      data: { email, passwordHash, name, role: "RESPONDER" },
+      data: { email, passwordHash, name, role },
     });
     return { outcome: "created" as const, user };
   } catch (err) {
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") { //P2002 is prisma's unique constraint violation error code
-      // Lost the rare race - the unique constraint caught what findUnique missed
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
       return { outcome: "conflict" as const };
+    }
+    throw err;
+  }
+}
+
+export function registerUser(email: string, password: string, name: string) {
+  return createAccount(email, password, name, "RESPONDER");
+}
+
+export async function registerAdmin(email: string, password: string, name: string, inviteCode: string) {
+  const expected = process.env.ADMIN_INVITE_CODE ?? "";
+  if (!expected) {
+    return { outcome: "unavailable" as const };
+  }
+  if (!safeEqual(inviteCode, expected)) {
+    return { outcome: "invalid_invite" as const };
+  }
+  return createAccount(email, password, name, "ADMIN");
+}
+
+export async function requestPasswordReset(email: string) {
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user) {
+    return { outcome: "accepted" as const };
+  }
+
+  const rawToken = randomBytes(32).toString("base64url");
+  const tokenHash = hashResetToken(rawToken);
+  const expiresAt = new Date(Date.now() + RESET_TTL_MS);
+
+  await prisma.passwordResetToken.deleteMany({
+    where: { userId: user.id, usedAt: null },
+  });
+
+  const created = await prisma.passwordResetToken.create({
+    data: { userId: user.id, tokenHash, expiresAt },
+  });
+
+  const sent = await sendPasswordResetEmail(user.email, rawToken);
+  if (!sent) {
+    await prisma.passwordResetToken.delete({ where: { id: created.id } });
+    return { outcome: "send_failed" as const };
+  }
+
+  return { outcome: "accepted" as const };
+}
+
+export async function resetPassword(rawToken: string, password: string) {
+  const tokenHash = hashResetToken(rawToken);
+  const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const claimed = await tx.passwordResetToken.updateMany({
+        where: { tokenHash, usedAt: null, expiresAt: { gt: new Date() } },
+        data: { usedAt: new Date() },
+      });
+      if (claimed.count !== 1) {
+        throw new Error("RESET_TOKEN_INVALID");
+      }
+
+      const token = await tx.passwordResetToken.findUnique({ where: { tokenHash } });
+      if (!token) {
+        throw new Error("RESET_TOKEN_INVALID");
+      }
+
+      await tx.user.update({
+        where: { id: token.userId },
+        data: { passwordHash, tokenVersion: { increment: 1 } },
+      });
+
+      await tx.passwordResetToken.updateMany({
+        where: { userId: token.userId, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+    });
+    return { outcome: "updated" as const };
+  } catch (err) {
+    if (err instanceof Error && err.message === "RESET_TOKEN_INVALID") {
+      return { outcome: "invalid" as const };
     }
     throw err;
   }
