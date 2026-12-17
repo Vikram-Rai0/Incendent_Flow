@@ -7,9 +7,11 @@
 ## Features
 
 **Accounts and access**
-- Register and log in with email and password (bcrypt hashes).
-- Short-lived access token (15 minutes) plus a refresh token in an httpOnly cookie (7 days). The app restores the session silently on page reload.
-- Logging out invalidates every token for that user at once (`tokenVersion`).
+- Register and log in with email and password (bcrypt hashes). Admin accounts require an invite code (`ADMIN_INVITE_CODE`), compared in constant time.
+- Short-lived access token plus a refresh token in an httpOnly cookie (7 days). The app restores the session silently on page reload.
+- Logging out, or finishing a password reset, invalidates every token for that user at once (`tokenVersion`).
+- Forgot-password emails a single-use link (Resend). The token is stored only as a hash, expires in 30 minutes, and is rate limited.
+- Access tokens expire after 15 minutes; login attempts are rate limited. New password-reset links keep their token in the URL fragment, away from web-server request logs.
 - Incidents are restricted: only responders and admins can open one. The creator becomes the first responder, and teammates are added by email.
 
 **Incident room (realtime)**
@@ -70,7 +72,7 @@ Add images to `docs/screenshots/` and link them here.
     │       │   └── user/       user lookup
     │       └── realtime/     socket auth + rooms, broadcaster
     └── web/                  Next.js frontend
-        ├── app/              routes: login, register, dashboard, incidents, incidents/[id]
+        ├── app/              routes: login, register, register/admin, forgot-password, reset-password, dashboard, incidents, incidents/[id]
         ├── components/       auth/, incidents/, ui/
         ├── hooks/            useAuth, useIncidentRoom
         ├── lib/              api client, socket client, client-side state machine, formatting
@@ -107,6 +109,9 @@ Open `http://localhost:3000`, register two accounts (use a second browser profil
 | | `CLIENT_ORIGIN` | Web app origin allowed by CORS and Socket.IO |
 | | `PORT` | API port (code default: 4000) |
 | | `NODE_ENV` | `production` makes the refresh cookie secure-only |
+| | `ADMIN_INVITE_CODE` | Required to register an admin at `/register/admin` |
+| | `RESEND_API_KEY` | Sends password-reset email |
+| | `RESET_FROM_EMAIL` | From address Resend is allowed to use |
 | `apps/web/.env.local` | `NEXT_PUBLIC_API_URL` | Base URL of the REST API |
 | | `NEXT_PUBLIC_WS_URL` | Base URL of the Socket.IO server (same host and port as the API) |
 
