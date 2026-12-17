@@ -12,6 +12,26 @@ export type IncidentStatus =
   | "RESOLVED"
   | "CLOSED";
 
+export const STATUS_ORDER: IncidentStatus[] = [
+  "DETECTED",
+  "ACKNOWLEDGED",
+  "INVESTIGATING",
+  "IDENTIFIED",
+  "MITIGATING",
+  "RESOLVED",
+  "CLOSED",
+];
+
+export const STATUS_LABELS: Record<IncidentStatus, string> = {
+  DETECTED: "Detected",
+  ACKNOWLEDGED: "Acknowledged",
+  INVESTIGATING: "Investigating",
+  IDENTIFIED: "Identified",
+  MITIGATING: "Mitigating",
+  RESOLVED: "Resolved",
+  CLOSED: "Closed",
+};
+
 const VALID_TRANSITIONS: Record<IncidentStatus, IncidentStatus[]> = {
   DETECTED: ["ACKNOWLEDGED"],
   ACKNOWLEDGED: ["INVESTIGATING"],

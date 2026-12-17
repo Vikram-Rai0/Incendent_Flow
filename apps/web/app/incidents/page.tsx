@@ -9,19 +9,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Search } from "lucide-react";
 import { incidentsApi, Incident } from "@/lib/api";
-import {
-  StatusPill,
-  STATUS_ORDER,
-  STATUS_LABELS,
-} from "@/components/incidents/StatusBadge";
-
-// Severity chip styles (all theme tokens, so light + dark both work)
-const SEVERITY_STYLES = {
-  SEV1: { chip: "border-sev1/30 bg-sev1/10 text-sev1", dot: "bg-sev1" },
-  SEV2: { chip: "border-sev2/30 bg-sev2/10 text-sev2", dot: "bg-sev2" },
-  SEV3: { chip: "border-sev3/30 bg-sev3/10 text-sev3", dot: "bg-sev3" },
-  SEV4: { chip: "border-border bg-muted text-muted-foreground", dot: "bg-sev4" },
-} as const;
+import { StatusPill } from "@/components/incidents/StatusBadge";
+import { STATUS_LABELS, STATUS_ORDER } from "@/lib/statemachine";
+import { Avatar, PANEL, SEVERITY, SeverityChip, severityOf, shortId } from "@/components/ui/kit";
 
 const SEVERITIES = ["SEV1", "SEV2", "SEV3", "SEV4"] as const;
 
@@ -35,28 +25,13 @@ const withOptional = (i: Incident) => i as Incident & OptionalFields;
 
 // "SEV1" -> "SEV-1"
 function sevLabel(sev: string) {
-  return sev.replace(/^SEV(\d)$/, "SEV-$1");
-}
-
-function shortId(id: unknown) {
-  return `INC-${String(id).slice(0, 6)}`;
+  return SEVERITY[sev as keyof typeof SEVERITY]?.label ?? sev;
 }
 
 function nameOf(x: unknown): string {
   if (typeof x === "string") return x;
   const o = x as { name?: string; user?: { name?: string } } | null | undefined;
   return o?.name ?? o?.user?.name ?? "";
-}
-
-function initialsOf(x: unknown) {
-  return (
-    nameOf(x)
-      .split(" ")
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((p) => p[0]?.toUpperCase())
-      .join("") || "?"
-  );
 }
 
 // "18m 42s" / "2h 05m"
@@ -163,22 +138,29 @@ export default function IncidentsPage() {
   return (
     <div className="mx-auto max-w-[1600px]">
       {/* Page header */}
-      <h1 className="text-[32px] font-semibold tracking-tight text-foreground">Incidents</h1>
-      <p className="mt-1 text-[15px] text-muted-foreground">
-        {visible.length} of {incidents.length} incidents
-      </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold text-foreground sm:text-[1.75rem]">Incidents</h1>
+          <p className="tnum mt-1 text-sm text-muted-foreground">
+            Showing {visible.length} of {incidents.length}
+          </p>
+        </div>
+        <Link href="/incidents/new" className="btn btn-primary">
+          Declare incident
+        </Link>
+      </div>
 
       {/* Filters */}
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row">
         <label className="relative block min-w-0 flex-1 sm:max-w-[400px]">
           <span className="sr-only">Search incidents</span>
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted-foreground" />
+          <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search incidents…"
-            className="soft-shadow h-11 w-full rounded-xl border border-input bg-card pl-11 pr-4 text-[15px] text-foreground placeholder:text-muted-foreground"
+            className="field pl-9"
           />
         </label>
 
@@ -213,7 +195,7 @@ export default function IncidentsPage() {
       </div>
 
       {/* Table */}
-      <div className="soft-shadow mt-6 overflow-hidden rounded-2xl border border-border bg-card">
+      <div className={`${PANEL} mt-5 overflow-hidden`}>
         {visible.length === 0 ? (
           <div className="px-6 py-16 text-center">
             <p className="text-sm text-foreground">
@@ -223,7 +205,7 @@ export default function IncidentsPage() {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="mt-2 text-sm font-medium text-primary hover:underline"
+                className="btn btn-secondary btn-sm mt-3"
               >
                 Clear filters
               </button>
@@ -231,16 +213,16 @@ export default function IncidentsPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-[15px]">
+            <table className="w-full min-w-[640px] text-left text-sm">
               <thead>
-                <tr className="text-[13px] font-medium text-muted-foreground">
-                  <th className="px-6 py-4 font-medium">Severity</th>
-                  <th className="px-3 py-4 font-medium">Title</th>
-                  <th className="px-3 py-4 font-medium">Status</th>
-                  <th className="hidden px-3 py-4 font-medium lg:table-cell">Commander</th>
-                  <th className="hidden px-3 py-4 font-medium md:table-cell">Responders</th>
-                  <th className="px-3 py-4 font-medium">Duration</th>
-                  <th className="hidden px-6 py-4 font-medium md:table-cell">Updated</th>
+                <tr className="border-b border-border bg-elevated text-xs font-medium text-muted-foreground">
+                  <th className="px-4 py-2.5 font-medium">Severity</th>
+                  <th className="px-3 py-2.5 font-medium">Title</th>
+                  <th className="px-3 py-2.5 font-medium">Status</th>
+                  <th className="hidden px-3 py-2.5 font-medium lg:table-cell">Commander</th>
+                  <th className="hidden px-3 py-2.5 font-medium md:table-cell">Responders</th>
+                  <th className="px-3 py-2.5 font-medium">Open for</th>
+                  <th className="hidden px-4 py-2.5 font-medium md:table-cell">Updated</th>
                 </tr>
               </thead>
               <tbody>
@@ -280,11 +262,11 @@ function FilterSelect({
         aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="soft-shadow h-11 w-full cursor-pointer appearance-none rounded-xl border border-input bg-card pl-4 pr-10 text-[15px] text-foreground"
+        className="field"
       >
         {children}
       </select>
-      <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <ChevronDown aria-hidden className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
     </div>
   );
 }
@@ -300,7 +282,7 @@ function IncidentRow({
   onOpen: () => void;
 }) {
   const extra = withOptional(incident);
-  const sev = SEVERITY_STYLES[incident.severity];
+  const sev = severityOf(incident.severity);
   const finished = incident.status === "RESOLVED" || incident.status === "CLOSED";
   const endIso = extra.resolvedAt ?? extra.updatedAt;
   const endMs = finished && endIso ? new Date(endIso).getTime() : now;
@@ -313,53 +295,44 @@ function IncidentRow({
       onClick={onOpen}
       className="cursor-pointer border-t border-border transition-colors hover:bg-accent/50"
     >
-      <td className="px-6 py-5 align-middle">
-        <span
-          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${sev.chip}`}
-        >
-          <span className={`h-1.5 w-1.5 rounded-full ${sev.dot}`} />
-          {sevLabel(incident.severity)}
-        </span>
+      <td className={`${sev.spine} px-4 py-3.5 align-middle`}>
+        <SeverityChip severity={incident.severity} />
       </td>
 
-      <td className="px-3 py-5 align-middle">
+      <td className="px-3 py-3.5 align-middle">
         <Link
           href={`/incidents/${incident.id}`}
           onClick={(e) => e.stopPropagation()}
-          className="font-medium text-foreground hover:underline"
+          className="font-semibold text-foreground hover:underline"
         >
           {incident.title}
         </Link>
-        <p className="mt-0.5 text-[13px] text-muted-foreground">
+        <p className="mt-0.5 font-mono text-xs text-muted-foreground">
           {shortId(incident.id)}
           {extra.service ? ` · ${extra.service}` : ""}
         </p>
       </td>
 
-      <td className="px-3 py-5 align-middle">
+      <td className="px-3 py-3.5 align-middle">
         <StatusPill status={incident.status} />
       </td>
 
-      <td className="hidden px-3 py-5 align-middle text-muted-foreground lg:table-cell">
+      <td className="hidden px-3 py-3.5 align-middle text-muted-foreground lg:table-cell">
         {commander || "—"}
       </td>
 
-      <td className="hidden px-3 py-5 align-middle md:table-cell">
+      <td className="hidden px-3 py-3.5 align-middle md:table-cell">
         {responders.length === 0 ? (
           <span className="text-muted-foreground">—</span>
         ) : (
           <div className="flex -space-x-2">
-            {responders.slice(0, 3).map((r, idx) => (
-              <span
-                key={idx}
-                title={nameOf(r)}
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-muted text-[10px] font-semibold text-foreground ring-2 ring-card"
-              >
-                {initialsOf(r)}
+            {responders.slice(0, 3).map((r) => (
+              <span key={r.userId} title={nameOf(r)} className="rounded-md ring-2 ring-surface">
+                <Avatar name={nameOf(r)} size="sm" />
               </span>
             ))}
             {responders.length > 3 && (
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground ring-2 ring-card">
+              <span className="flex h-6 w-6 items-center justify-center rounded-md border border-border bg-elevated text-[10px] font-semibold text-muted-foreground ring-2 ring-surface">
                 +{responders.length - 3}
               </span>
             )}
@@ -367,11 +340,11 @@ function IncidentRow({
         )}
       </td>
 
-      <td className="tnum px-3 py-5 align-middle text-muted-foreground">
+      <td className="tnum px-3 py-3.5 align-middle text-muted-foreground">
         {formatDuration(incident.createdAt, endMs)}
       </td>
 
-      <td className="hidden px-6 py-5 align-middle text-muted-foreground md:table-cell">
+      <td className="hidden px-4 py-3.5 align-middle text-muted-foreground md:table-cell">
         {formatAgo(extra.updatedAt, now)}
       </td>
     </tr>
