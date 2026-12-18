@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { Task, ClaimResult } from "@/lib/api";
+import { PANEL, PanelHeader } from "@/components/ui/kit";
 
 interface Props {
   tasks: Task[];
@@ -31,7 +32,9 @@ export function TaskList({ tasks, currentUserId, onClaimTask, onCompleteTask, on
   const [adding, setAdding] = useState(false);
   const [showForm, setShowForm] = useState(false);
 
-  const doneCount = tasks.filter((t) => t.status === "COMPLETED").length;
+  const done = tasks.filter((t) => t.status === "COMPLETED").length;
+  const inProgress = tasks.filter((t) => t.status === "CLAIMED").length;
+  const unclaimed = tasks.filter((t) => t.status === "UNCLAIMED").length;
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -49,56 +52,58 @@ export function TaskList({ tasks, currentUserId, onClaimTask, onCompleteTask, on
   }
 
   return (
-    <section>
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-[15px] font-semibold text-foreground">Investigation</h2>
-        <div className="flex items-center gap-3">
-          <span className="tnum text-xs text-muted-foreground">
-            {doneCount}/{tasks.length} complete
+    <section aria-labelledby="tasks-title">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h2 id="tasks-title" className="text-sm font-semibold text-foreground">
+          Investigation
+        </h2>
+        <div className="flex items-center gap-4 text-xs text-muted-foreground">
+          <span className="tnum">
+            <span className={unclaimed > 0 ? "font-medium text-foreground" : ""}>{unclaimed} unclaimed</span>
+            {" · "}
+            {inProgress} in progress{" · "}
+            {done} done
           </span>
           <button
             onClick={() => setShowForm(!showForm)}
-            className="text-xs font-medium text-primary transition-opacity hover:opacity-80"
+            aria-expanded={showForm}
+            className="font-medium text-primary hover:underline"
           >
-            + Add task
+            Add task
           </button>
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card soft-shadow">
+      <div className={`${PANEL} overflow-hidden`}>
         {showForm && (
-          <form onSubmit={handleCreate} className="flex gap-2 border-b border-border p-3">
+          <form onSubmit={handleCreate} className="flex flex-wrap gap-2 border-b border-border bg-elevated p-3">
+            <label htmlFor="new-task" className="sr-only">
+              Task title
+            </label>
             <input
+              id="new-task"
               type="text"
               value={newTaskTitle}
               onChange={(e) => setNewTaskTitle(e.target.value)}
               placeholder="e.g. Check database connection pool"
               autoFocus
-              className="flex-1 rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none"
+              className="field min-w-0 flex-1 basis-56"
             />
-            <button
-              type="submit"
-              disabled={adding}
-              className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
-            >
-              Add
+            <button type="submit" disabled={adding || !newTaskTitle.trim()} className="btn btn-primary">
+              {adding ? "Adding..." : "Add task"}
             </button>
-            <button
-              type="button"
-              onClick={() => setShowForm(false)}
-              className="px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
-            >
+            <button type="button" onClick={() => setShowForm(false)} className="btn btn-ghost">
               Cancel
             </button>
           </form>
         )}
 
         {tasks.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">
+          <p className="px-5 py-8 text-center text-sm text-muted-foreground">
             No tasks yet. Add one to start investigating.
           </p>
         ) : (
-          <div className="divide-y divide-border">
+          <ul className="divide-y divide-border">
             {tasks.map((task) => (
               <TaskCard
                 key={task.id}
@@ -108,7 +113,7 @@ export function TaskList({ tasks, currentUserId, onClaimTask, onCompleteTask, on
                 onComplete={onCompleteTask}
               />
             ))}
-          </div>
+          </ul>
         )}
       </div>
     </section>
@@ -168,28 +173,28 @@ function TaskCard({
   }
 
   return (
-    <div className="px-4 py-3">
-      <div className="flex items-center gap-3">
-        {/* Status marker: done = check, claimed = ring with dot, unclaimed = empty ring */}
+    <li className={isClaimed && isMine ? "bg-primary/5" : undefined}>
+      <div className="flex items-center gap-3 px-4 py-3">
+        {/* Marker: done = check, in progress = filled ring, unclaimed = empty ring */}
         <span className="flex h-5 w-5 shrink-0 items-center justify-center" aria-hidden>
           {isDone ? (
             <Check className="h-4 w-4 text-ok" />
           ) : isClaimed ? (
-            <span className="flex h-4 w-4 items-center justify-center rounded-full border-2 border-sev2">
-              <span className="h-1 w-1 rounded-full bg-sev2" />
+            <span className="flex h-4 w-4 items-center justify-center rounded-full border-2 border-primary">
+              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
             </span>
           ) : (
-            <span className="h-4 w-4 rounded-full border-2 border-muted-foreground/50" />
+            <span className="h-4 w-4 rounded-full border-2 border-input" />
           )}
         </span>
 
         <div className="min-w-0 flex-1">
-          <p className={`text-sm ${isDone ? "text-muted-foreground line-through" : "text-foreground"}`}>
+          <p className={`text-sm ${isDone ? "text-muted-foreground line-through" : "font-medium text-foreground"}`}>
             {task.title}
           </p>
-          {isUnclaimed && <p className="mt-0.5 text-xs text-muted-foreground">Unclaimed</p>}
+          {isUnclaimed && <p className="mt-0.5 text-xs text-muted-foreground">Nobody is on this yet</p>}
           {isClaimed && (
-            <p className={`mt-0.5 text-xs ${isMine ? "text-primary" : "text-sev3"}`}>
+            <p className={`mt-0.5 text-xs ${isMine ? "font-medium text-primary" : "text-muted-foreground"}`}>
               {isMine ? "You are investigating this" : `${ownerName} is investigating this`}
             </p>
           )}
@@ -197,35 +202,32 @@ function TaskCard({
         </div>
 
         {isUnclaimed && (
-          <button
-            onClick={handleClaim}
-            disabled={busy}
-            className="shrink-0 rounded-md border border-border bg-card px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-50"
-          >
+          <button onClick={handleClaim} disabled={busy} className="btn btn-secondary btn-sm shrink-0">
             {busy ? "Claiming..." : "Claim"}
           </button>
         )}
 
         {/* Only the owner sees this. The server enforces it too. */}
         {isClaimed && isMine && (
-          <button
-            onClick={handleComplete}
-            disabled={busy}
-            className="shrink-0 rounded-md border border-ok/30 bg-ok/10 px-3 py-1 text-xs font-medium text-ok transition-colors hover:bg-ok/20 disabled:opacity-50"
-          >
+          <button onClick={handleComplete} disabled={busy} className="btn btn-ok btn-sm shrink-0">
             {busy ? "Saving..." : "Mark done"}
           </button>
         )}
       </div>
 
       {conflict && (
-        <div className="ml-8 mt-2 rounded-md border border-sev2/30 bg-sev2/10 p-2 text-xs text-sev2">
-          <strong>Task already claimed</strong>
+        <div
+          role="status"
+          className="mx-4 mb-3 ml-12 rounded-md border border-sev2/40 bg-sev2/10 px-3 py-2 text-xs text-sev2"
+        >
+          <strong className="font-semibold">Task already claimed</strong>
           <br />
-          {conflict.name} claimed this task {timeAgo(conflict.claimedAt)}. The workspace has been
-          synchronized.
+          {conflict.name} claimed this task {timeAgo(conflict.claimedAt)}. The workspace has been synchronized.
         </div>
       )}
-    </div>
+    </li>
   );
 }
+
+// Re-exported so pages can keep one import for panel headings if they need it
+export { PanelHeader };

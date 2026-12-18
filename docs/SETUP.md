@@ -40,6 +40,9 @@ CLIENT_ORIGIN=http://localhost:3000
 DATABASE_URL="postgresql://<user>:<password>@localhost:5432/<database>"
 JWT_ACCESS_SECRET=<long random string>
 JWT_REFRESH_SECRET=<a different long random string>
+ADMIN_INVITE_CODE=<long random string>
+RESEND_API_KEY=<Resend API key>
+RESET_FROM_EMAIL=IncidentFlow <noreply@your-domain>
 ```
 
 - Take `<user>`, `<password>` and `<database>` from `docker-compose.yml`.
@@ -54,6 +57,8 @@ node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 | `PORT` | Optional. The code falls back to 4000 |
 | `CLIENT_ORIGIN` | Must match the web app's address exactly (`http://localhost:3000`) |
 | `NODE_ENV` | Optional. `production` makes the refresh cookie secure-only |
+| `ADMIN_INVITE_CODE` | Required for `POST /auth/register-admin`. Generate it with the same command as the JWT secrets. Leave it unset to refuse every admin registration |
+| `RESEND_API_KEY`, `RESET_FROM_EMAIL` | Required together for forgot-password. `RESET_FROM_EMAIL` must be a sender Resend allows. Without both, reset requests return 503 for everyone |
 
 `.env` files are git-ignored. Do not commit them.
 

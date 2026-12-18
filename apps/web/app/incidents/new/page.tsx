@@ -7,16 +7,14 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { incidentsApi } from "@/lib/api";
+import { PANEL, SEVERITY, SEVERITY_ORDER } from "@/components/ui/kit";
 
-const SEVERITIES = [
-  { value: "SEV1", label: "SEV-1 — Critical: complete outage", dot: "bg-[#ef4444]", text: "text-[#f87171]" },
-  { value: "SEV2", label: "SEV-2 — Major: significant impact", dot: "bg-[#f97316]", text: "text-[#fb923c]" },
-  { value: "SEV3", label: "SEV-3 — Minor: partial impact", dot: "bg-[#eab308]", text: "text-[#facc15]" },
-  { value: "SEV4", label: "SEV-4 — Low: minimal impact", dot: "bg-[#94a3b8]", text: "text-[#94a3b8]" },
-];
-
-const INPUT =
-  "w-full rounded-lg border border-[#242b38] bg-[#0a0d13] px-3.5 py-2.5 text-[15px] text-white placeholder-[#5f6877] focus:border-[#2f7df6] focus:outline-none focus:ring-1 focus:ring-[#2f7df6]";
+const SEVERITY_HELP: Record<string, string> = {
+  SEV1: "Complete outage",
+  SEV2: "Significant impact",
+  SEV3: "Partial impact",
+  SEV4: "Minimal impact",
+};
 
 export default function NewIncidentPage() {
   const router = useRouter();
@@ -44,94 +42,106 @@ export default function NewIncidentPage() {
 
   return (
     <div className="mx-auto max-w-2xl lg:mx-0">
-      {/* Header */}
-      <div className="mb-6">
-        <button
-          onClick={() => router.back()}
-          className="mb-4 flex items-center gap-1.5 text-sm text-[#8b94a3] transition-colors hover:text-white"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back
-        </button>
-        <h1 className="text-[28px] font-semibold tracking-tight text-white">Declare Incident</h1>
-        <p className="mt-1 text-[15px] text-[#8b94a3]">
-          Fill in the details to open a new incident room
-        </p>
-      </div>
+      <button
+        type="button"
+        onClick={() => router.back()}
+        className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden />
+        Back
+      </button>
+      <h1 className="text-2xl font-semibold text-foreground sm:text-[1.75rem]">Declare an incident</h1>
+      <p className="mt-1 text-sm text-muted-foreground">
+        This opens a shared room. You become the first responder and can add teammates by email.
+      </p>
 
-      {/* Form card */}
-      <div className="rounded-2xl border border-[#1c222d] bg-[#0e121a] p-5 sm:p-6">
+      <form onSubmit={handleSubmit} className={`${PANEL} mt-6 space-y-5 p-5 sm:p-6`}>
         {error && (
-          <div className="mb-4 rounded-lg border border-[#7f1d1d] bg-[#2a1215] p-3 text-sm text-[#f87171]">
+          <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Title */}
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-white">Incident title</label>
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. API latency spike on checkout service"
-              required
-              className={INPUT}
-            />
-          </div>
+        <div>
+          <label htmlFor="title" className="mb-1.5 block text-sm font-medium text-foreground">
+            Title
+          </label>
+          <input
+            id="title"
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g. API latency spike on checkout service"
+            required
+            className="field"
+          />
+        </div>
 
-          {/* Description */}
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-white">Description</label>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="What is happening? What is the impact?"
-              required
-              rows={3}
-              className={`${INPUT} resize-none`}
-            />
-          </div>
+        <div>
+          <label htmlFor="description" className="mb-1.5 block text-sm font-medium text-foreground">
+            What is happening?
+          </label>
+          <textarea
+            id="description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Affected systems, customer impact, what you have seen so far"
+            required
+            rows={4}
+            className="field resize-none"
+          />
+        </div>
 
-          {/* Severity */}
-          <div>
-            <label className="mb-2 block text-sm font-medium text-white">Severity</label>
-            <div className="space-y-2">
-              {SEVERITIES.map((s) => (
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-medium text-foreground">Severity</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {SEVERITY_ORDER.map((value) => {
+              const s = SEVERITY[value];
+              const selected = severity === value;
+              return (
                 <label
-                  key={s.value}
-                  className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors ${
-                    severity === s.value
-                      ? "border-[#2f7df6] bg-[#0f1c33]"
-                      : "border-[#242b38] bg-[#0a0d13] hover:border-[#2f3949]"
+                  key={value}
+                  className={`${s.spine} flex cursor-pointer items-center gap-3 rounded-md border p-3 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${
+                    selected ? "border-foreground bg-elevated" : "border-border bg-field hover:bg-elevated"
                   }`}
                 >
                   <input
                     type="radio"
                     name="severity"
-                    value={s.value}
-                    checked={severity === s.value}
+                    value={value}
+                    checked={selected}
                     onChange={(e) => setSeverity(e.target.value)}
-                    className="accent-blue-500"
+                    className="sr-only"
                   />
-                  <span className={`h-2 w-2 rounded-full ${s.dot}`} />
-                  <span className={`text-sm font-medium ${s.text}`}>{s.label}</span>
+                  <span
+                    aria-hidden
+                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${
+                      selected ? "border-foreground" : "border-input"
+                    }`}
+                  >
+                    {selected && <span className="h-1.5 w-1.5 rounded-full bg-foreground" />}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-foreground">
+                      {s.label} <span className="font-normal text-muted-foreground">{s.name}</span>
+                    </span>
+                    <span className="block text-xs text-muted-foreground">{SEVERITY_HELP[value]}</span>
+                  </span>
                 </label>
-              ))}
-            </div>
+              );
+            })}
           </div>
+        </fieldset>
 
-          {/* Submit */}
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-lg bg-[#2f7df6] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#4a8ff8] disabled:cursor-not-allowed disabled:bg-[#1b3a6b] disabled:text-[#8b94a3]"
-          >
-            {loading ? "Declaring incident..." : "Declare Incident"}
+        <div className="flex justify-end gap-2 border-t border-border pt-5">
+          <button type="button" onClick={() => router.back()} className="btn btn-ghost">
+            Cancel
           </button>
-        </form>
-      </div>
+          <button type="submit" disabled={loading} className="btn btn-primary">
+            {loading ? "Declaring incident..." : "Declare incident"}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

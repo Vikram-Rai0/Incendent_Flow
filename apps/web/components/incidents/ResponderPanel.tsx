@@ -6,6 +6,7 @@
 
 import { useState } from "react";
 import { Responder, Task } from "@/lib/api";
+import { Avatar, PANEL, PanelHeader } from "@/components/ui/kit";
 
 interface PresenceUser {
   userId: string;
@@ -17,17 +18,8 @@ interface Props {
   tasks?: Task[];
   onlineUsers: PresenceUser[];
   currentUserId: string | undefined;
+  commanderId?: string | null;
   onAddResponder: (email: string) => Promise<string>;
-}
-
-function getInitials(name?: string) {
-  if (!name) return "?";
-  return name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase())
-    .join("");
 }
 
 export function ResponderPanel({
@@ -35,6 +27,7 @@ export function ResponderPanel({
   tasks = [], // safe default: no tasks means nobody has a current task
   onlineUsers,
   currentUserId,
+  commanderId,
   onAddResponder,
 }: Props) {
   const [email, setEmail] = useState("");
@@ -52,9 +45,8 @@ export function ResponderPanel({
   }
 
   // Online people first
-  const sorted = [...responders].sort(
-    (a, b) => Number(isOnline(b.userId)) - Number(isOnline(a.userId))
-  );
+  const sorted = [...responders].sort((a, b) => Number(isOnline(b.userId)) - Number(isOnline(a.userId)));
+  const onlineCount = responders.filter((r) => isOnline(r.userId)).length;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -76,69 +68,65 @@ export function ResponderPanel({
   }
 
   return (
-    <section>
-      <div className="mb-3 flex items-center">
-        <h2 className="text-[15px] font-semibold text-foreground">
-          Responders
-          <span className="tnum ml-2 text-xs font-normal text-muted-foreground">
-            ({responders.length})
-          </span>
-        </h2>
-      </div>
+    <section aria-labelledby="responders-title">
+      <PanelHeader title="Responders" count={`${onlineCount} of ${responders.length} online`} />
+      <h2 id="responders-title" className="sr-only">
+        Responders
+      </h2>
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card soft-shadow">
-        <div className="divide-y divide-border">
+      <div className={`${PANEL} overflow-hidden`}>
+        <ul className="divide-y divide-border">
           {sorted.map((r) => {
             const online = isOnline(r.userId);
             const doing = currentTask(r.userId);
             const name = r.user?.name ?? r.userId.slice(0, 8);
             return (
-              <div key={r.userId} className="flex items-center gap-3 px-4 py-3">
-                <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-secondary text-[11px] font-semibold text-foreground">
-                  {getInitials(r.user?.name)}
-                  <span
-                    className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-card ${
-                      online ? "bg-ok" : "bg-muted-foreground/50"
-                    }`}
-                  />
-                </span>
-                <div className="min-w-0">
+              <li key={r.userId} className="flex items-center gap-3 px-3.5 py-2.5">
+                <Avatar name={r.user?.name} online={online} />
+                <div className="min-w-0 flex-1">
                   <p
                     className={`truncate text-sm font-medium ${
                       online ? "text-foreground" : "text-muted-foreground"
                     }`}
                   >
                     {name}
-                    {r.userId === currentUserId && " (you)"}
+                    {r.userId === currentUserId && <span className="font-normal text-muted-foreground"> (you)</span>}
                   </p>
                   {doing ? (
-                    <p className="truncate text-xs text-primary">→ {doing.title}</p>
+                    <p className="truncate text-xs text-primary">On: {doing.title}</p>
                   ) : (
-                    !online && <p className="text-xs text-muted-foreground">Offline</p>
+                    <p className="text-xs text-muted-foreground">{online ? "Online, no task" : "Offline"}</p>
                   )}
                 </div>
-              </div>
+                {commanderId === r.userId && (
+                  <span className="shrink-0 rounded-sm border border-border px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    Commander
+                  </span>
+                )}
+              </li>
             );
           })}
-        </div>
+        </ul>
 
-        <form onSubmit={handleSubmit} className="space-y-2 border-t border-border p-3">
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Add by email"
-            className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={loading || !email.trim()}
-            className="w-full rounded-md border border-border bg-secondary py-1.5 text-xs font-medium text-secondary-foreground transition-colors hover:bg-accent disabled:opacity-50"
-          >
-            {loading ? "Adding..." : "Add responder"}
-          </button>
+        <form onSubmit={handleSubmit} className="space-y-2 border-t border-border bg-elevated p-3">
+          <label htmlFor="add-responder" className="sr-only">
+            Add a responder by email
+          </label>
+          <div className="flex gap-2">
+            <input
+              id="add-responder"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Add by email"
+              className="field min-w-0 flex-1"
+            />
+            <button type="submit" disabled={loading || !email.trim()} className="btn btn-secondary">
+              {loading ? "Adding..." : "Add"}
+            </button>
+          </div>
           {message && (
-            <p className={`text-xs ${message.isError ? "text-destructive" : "text-ok"}`}>
+            <p role="status" className={`text-xs ${message.isError ? "text-destructive" : "text-ok"}`}>
               {message.text}
             </p>
           )}

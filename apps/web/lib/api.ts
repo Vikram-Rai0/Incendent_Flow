@@ -56,6 +56,24 @@ export const authApi = {
             body: JSON.stringify({ email, password, name }),
         }),
 
+    registerAdmin: (email: string, password: string, name: string, inviteCode: string) =>
+        request<{ user: User }>("/auth/register-admin", {
+            method: "POST",
+            body: JSON.stringify({ email, password, name, inviteCode }),
+        }),
+
+    forgotPassword: (email: string) =>
+        request<{ message: string }>("/auth/forgot-password", {
+            method: "POST",
+            body: JSON.stringify({ email }),
+        }),
+
+    resetPassword: (token: string, password: string) =>
+        request<{ message: string }>("/auth/reset-password", {
+            method: "POST",
+            body: JSON.stringify({ token, password }),
+        }),
+
     login: (email: string, password: string) =>
         request<{ accessToken: string; user: User }>("/auth/login", {
             method: "POST",

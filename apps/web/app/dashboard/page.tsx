@@ -1,67 +1,44 @@
-// app/incidents/page.tsx
-// Shows all incidents - the main dashboard
-// Route: /incidents
+// app/dashboard/page.tsx
+// Operational overview: what is on fire, what is assigned to me, what just happened.
+// Route: /dashboard
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import {
-  Clock,
-  Radio,
-  Flame,
-  Activity,
-  CircleCheck,
-  Plus,
-  ChevronLeft,
-  ChevronRight,
-} from "lucide-react";
-import { incidentsApi, Incident } from "@/lib/api";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { incidentsApi, Incident, TimelineEvent } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
+import { formatDuration } from "@/lib/format";
+import { StatusPill } from "@/components/incidents/StatusBadge";
+import { EVENT_LABELS } from "@/components/incidents/Timeline";
+import {
+  Avatar,
+  EmptyState,
+  PANEL,
+  PanelHeader,
+  SEVERITY,
+  SEVERITY_ORDER,
+  SeverityChip,
+  Skeleton,
+  elapsedSince,
+  severityOf,
+  shortId,
+  timeAgo,
+} from "@/components/ui/kit";
 
-const DASH = "\u2014"; // em dash
-const DOT = "\u00B7"; // middle dot
-const PAGE_SIZE = 5;
-
-// Badge styles for each severity level (dot + text + border)
-const SEVERITY_STYLES = {
-  SEV1: { chip: "border-[#7f1d1d]/70 bg-[#2a1215] text-[#f87171]", dot: "bg-[#ef4444]", bar: "bg-[#ef4444]" },
-  SEV2: { chip: "border-[#7c3a12]/70 bg-[#2a1a0f] text-[#fb923c]", dot: "bg-[#f97316]", bar: "bg-[#f59a4a]" },
-  SEV3: { chip: "border-[#6b5a12]/70 bg-[#241f0c] text-[#facc15]", dot: "bg-[#eab308]", bar: "bg-[#e5c158]" },
-  SEV4: { chip: "border-[#2a3442] bg-[#141a23] text-[#94a3b8]", dot: "bg-[#94a3b8]", bar: "bg-[#8fb0c9]" },
-} as const;
-
-// Status chip styles
-const STATUS_CHIP: Record<string, string> = {
-  DETECTED: "border-[#7f1d1d]/70 bg-[#2a1215] text-[#f87171]",
-  ACKNOWLEDGED: "border-[#7c3a12]/70 bg-[#2a1a0f] text-[#fb923c]",
-  INVESTIGATING: "border-[#7c3a12]/70 bg-[#2a1a0f] text-[#fb923c]",
-  IDENTIFIED: "border-[#1e3a6b]/70 bg-[#0f1c33] text-[#60a5fa]",
-  MITIGATING: "border-[#1e3a6b]/70 bg-[#0f1c33] text-[#60a5fa]",
-  RESOLVED: "border-[#14532d]/70 bg-[#0b1f17] text-[#34d399]",
-  CLOSED: "border-[#2a3442] bg-[#141a23] text-[#94a3b8]",
-};
-
-// Smaller radius + subtler border for a cleaner look
-const CARD = "rounded-xl border border-[#1a2029] bg-[#0d1117]";
+const PAGE_SIZE = 6;
 
 type Tab = "active" | "resolved";
 
-// "SEV1" -> "SEV-1"
-function sevLabel(sev: string) {
-  return sev.replace(/^SEV(\d)$/, "SEV-$1");
-}
+const isFinished = (i: Incident) => i.status === "RESOLVED" || i.status === "CLOSED";
+const byNewest = (a: Incident, b: Incident) =>
+  new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+// Worst severity first, then newest
+const bySeverity = (a: Incident, b: Incident) =>
+  a.severity.localeCompare(b.severity) || byNewest(a, b);
 
-// Time since the incident was created, e.g. "18m 42s" / "2h 05m"
-function elapsed(dateString: string) {
-  const secs = Math.max(0, Math.floor((Date.now() - new Date(dateString).getTime()) / 1000));
-  const h = Math.floor(secs / 3600);
-  const m = Math.floor((secs % 3600) / 60);
-  const s = secs % 60;
-  if (h > 0) return `${h}h ${String(m).padStart(2, "0")}m`;
-  return `${m}m ${String(s).padStart(2, "0")}s`;
-}
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function greeting() {
   const h = new Date().getHours();
@@ -70,65 +47,17 @@ function greeting() {
   return "Good evening";
 }
 
-function initialsOf(r: unknown) {
-  const x = r as { name?: string; user?: { name?: string } };
-  const name = x?.name ?? x?.user?.name ?? "";
-  return (
-    name
-      .split(" ")
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((p) => p[0]?.toUpperCase())
-      .join("") || "?"
-  );
-}
-
-// Newest first
-const byNewest = (a: Incident, b: Incident) =>
-  new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-
-// Compact page list, e.g. [1, "...", 4, 5, 6, "...", 12]
-function pageList(current: number, total: number): (number | "...")[] {
-  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
-  const pages = new Set([1, total, current - 1, current, current + 1]);
-  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
-  const out: (number | "...")[] = [];
-  sorted.forEach((p, i) => {
-    if (i > 0 && p - sorted[i - 1] > 1) out.push("...");
-    out.push(p);
-  });
-  return out;
-}
-
-// Smooth area chart path for the weekly chart
-function buildPaths(values: number[], w: number, h: number) {
-  const pad = 12;
-  const max = Math.max(1, ...values);
-  const step = (w - pad * 2) / (values.length - 1);
-  const pts = values.map((v, i) => [pad + i * step, h - pad - (v / max) * (h - pad * 2 - 30)]);
-  let d = `M${pts[0][0]},${pts[0][1]}`;
-  for (let i = 1; i < pts.length; i++) {
-    const [x0, y0] = pts[i - 1];
-    const [x1, y1] = pts[i];
-    const cx = (x0 + x1) / 2;
-    d += ` C${cx},${y0} ${cx},${y1} ${x1},${y1}`;
-  }
-  const last = pts[pts.length - 1];
-  return { line: d, area: `${d} L${last[0]},${h} L${pts[0][0]},${h} Z` };
-}
-
-export default function IncidentsPage() {
-  const router = useRouter();
+export default function DashboardPage() {
   const { user } = useAuth();
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("active");
   const [pages, setPages] = useState<Record<Tab, number>>({ active: 1, resolved: 1 });
+  const [now, setNow] = useState(() => Date.now());
 
-  // Load all incidents when the page mounts
   useEffect(() => {
-    async function loadIncidents() {
+    async function load() {
       try {
         const result = await incidentsApi.list();
         setIncidents(result.incidents);
@@ -138,430 +67,376 @@ export default function IncidentsPage() {
         setLoading(false);
       }
     }
+    load();
+  }, []);
 
-    loadIncidents();
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(t);
   }, []);
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20">
-        <p className="text-sm text-[#8b94a3]">Loading incidents...</p>
+      <div role="status" className="mx-auto max-w-[1400px] space-y-8">
+        <span className="sr-only">Loading dashboard</span>
+        <div className="space-y-2">
+          <Skeleton className="h-7 w-56" />
+          <Skeleton className="h-4 w-72 max-w-full" />
+        </div>
+        <div className={`${PANEL} grid grid-cols-2 gap-px overflow-hidden bg-border lg:grid-cols-4`}>
+          {[0, 1, 2, 3].map((n) => (
+            <div key={n} className="space-y-3 bg-surface px-5 py-4">
+              <Skeleton className="h-3 w-16" />
+              <Skeleton className="h-8 w-12" />
+              <Skeleton className="h-3 w-24" />
+            </div>
+          ))}
+        </div>
+        <div className={`${PANEL} divide-y divide-border`}>
+          {[0, 1, 2].map((n) => (
+            <div key={n} className="space-y-2.5 px-4 py-3.5">
+              <Skeleton className="h-5 w-40" />
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="h-3 w-1/2" />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="flex items-center justify-center py-20">
-        <p className="text-sm text-red-400">{error}</p>
+      <div className="mx-auto max-w-md py-12">
+        <div role="alert" className="alert alert-danger">
+          {error}
+        </div>
       </div>
     );
   }
 
   // ---- Values derived from the loaded incidents (display only) ----
-  const activeIncidents = incidents
-    .filter((i) => i.status !== "RESOLVED" && i.status !== "CLOSED")
-    .sort(byNewest);
-  const resolvedIncidents = incidents
-    .filter((i) => i.status === "RESOLVED" || i.status === "CLOSED")
-    .sort(byNewest);
-
-  const criticalActive = activeIncidents.filter((i) => i.severity === "SEV1");
+  const active = incidents.filter((i) => !isFinished(i)).sort(bySeverity);
+  const resolved = incidents.filter(isFinished).sort(byNewest);
+  const critical = active.filter((i) => i.severity === "SEV1");
   const firstName = user?.name?.split(" ")[0];
 
-  // Current tab list + pagination
-  const list = tab === "active" ? activeIncidents : resolvedIncidents;
+  const resolutionTimes = resolved
+    .filter((i) => i.resolvedAt)
+    .map((i) => new Date(i.resolvedAt as string).getTime() - new Date(i.createdAt).getTime());
+  const avgResolution = resolutionTimes.length
+    ? resolutionTimes.reduce((a, b) => a + b, 0) / resolutionTimes.length
+    : null;
+
+  // Tasks this person has claimed and not finished, across active incidents
+  const myTasks = active.flatMap((incident) =>
+    incident.tasks
+      .filter((t) => t.status === "CLAIMED" && t.claimedBy === user?.id)
+      .map((task) => ({ task, incident }))
+  );
+
+  // Latest timeline events across incidents (only if the list endpoint includes them)
+  const activity: { event: TimelineEvent; incident: Incident }[] = incidents
+    .flatMap((incident) => (incident.timelineEvents ?? []).map((event) => ({ event, incident })))
+    .sort((a, b) => new Date(b.event.createdAt).getTime() - new Date(a.event.createdAt).getTime())
+    .slice(0, 8);
+
+  const list = tab === "active" ? active : resolved;
   const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   const page = Math.min(pages[tab], totalPages);
   const start = (page - 1) * PAGE_SIZE;
   const visible = list.slice(start, start + PAGE_SIZE);
-
   const setPage = (p: number) => setPages((prev) => ({ ...prev, [tab]: p }));
 
-  const sevCounts = (["SEV1", "SEV2", "SEV3", "SEV4"] as const).map((s) => ({
-    sev: s,
-    count: incidents.filter((i) => i.severity === s).length,
-  }));
+  // Arrow keys switch tabs and move focus with them
+  function onTabKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const nextTab: Tab = tab === "active" ? "resolved" : "active";
+    setTab(nextTab);
+    e.currentTarget.querySelector<HTMLElement>(`#tab-${nextTab}`)?.focus();
+  }
+
+  const sevCounts = SEVERITY_ORDER.map((s) => ({ sev: s, count: incidents.filter((i) => i.severity === s).length }));
   const maxSev = Math.max(1, ...sevCounts.map((s) => s.count));
 
   const days = Array.from({ length: 7 }, (_, k) => {
-    const d = new Date();
+    const d = new Date(now);
     d.setHours(0, 0, 0, 0);
     d.setDate(d.getDate() - (6 - k));
     return d;
   });
   const weekCounts = days.map(
-    (d) =>
-      incidents.filter((i) => {
-        const c = new Date(i.createdAt);
-        return c.toDateString() === d.toDateString();
-      }).length
+    (d) => incidents.filter((i) => new Date(i.createdAt).toDateString() === d.toDateString()).length
   );
-  const { line, area } = buildPaths(weekCounts, 700, 200);
+  const maxWeek = Math.max(1, ...weekCounts);
 
   return (
-    <div className="mx-auto max-w-[1600px]">
-      {/* Page header */}
-      <div className="mb-8 flex items-start justify-between gap-4">
+    <div className="mx-auto max-w-[1400px] space-y-8">
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-tight text-white sm:text-[30px]">
+          <h1 className="title-page text-foreground">
             {greeting()}
             {firstName ? `, ${firstName}` : ""}
           </h1>
-          <p className="mt-1 text-sm text-[#8b94a3]">
-            {activeIncidents.length === 0
-              ? "All systems operational"
-              : `All systems under observation ${DOT} ${activeIncidents.length} ${
-                  activeIncidents.length === 1 ? "incident needs" : "incidents need"
-                } attention`}
+          <p className="mt-1 text-sm text-muted-foreground">
+            {active.length === 0
+              ? "No active incidents."
+              : critical.length > 0
+                ? `${critical.length} critical, ${active.length} active in total.`
+                : `${active.length} active ${active.length === 1 ? "incident" : "incidents"}, none critical.`}
           </p>
         </div>
-        <button
-          onClick={() => router.push("/incidents/new")}
-          className="hidden shrink-0 items-center gap-1.5 rounded-md bg-[#2563eb] px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-[#1d4fd8] sm:flex"
-        >
-          <Plus className="h-4 w-4" />
-          New Incident
-        </button>
+        <Link href="/incidents/new" className="btn btn-primary">
+          <Plus className="h-4 w-4" aria-hidden />
+          Declare incident
+        </Link>
       </div>
 
-      {/* Stat cards */}
-      <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Active incidents" value={String(activeIncidents.length)} sub={`${criticalActive.length} critical`} />
-        <StatCard
-          label="Critical"
-          value={String(criticalActive.length)}
-          valueClass="text-[#ef4444]"
-          sub={criticalActive[0]?.title ?? "None active"}
+      {/* Key figures: one ruled band (1px gaps show the rule, 2x2 on mobile, 1x4 from lg) */}
+      <dl className={`${PANEL} grid grid-cols-2 gap-px overflow-hidden bg-border lg:grid-cols-4`}>
+        <Figure label="Active" value={String(active.length)} note={`of ${incidents.length} total`} />
+        <Figure
+          label="Critical (SEV-1)"
+          value={String(critical.length)}
+          note={critical[0]?.title ?? "None active"}
+          tone={critical.length > 0 ? "text-sev1" : undefined}
         />
-        <StatCard
-          label="Resolved"
-          value={String(resolvedIncidents.length)}
-          valueClass="text-[#34d399]"
-          sub={`of ${incidents.length} total`}
+        <Figure label="Resolved" value={String(resolved.length)} note="Resolved or closed" />
+        <Figure
+          label="Average resolution"
+          value={avgResolution === null ? "—" : formatDuration(avgResolution)}
+          note={avgResolution === null ? "No resolved incidents yet" : `Across ${resolutionTimes.length}`}
         />
-        <StatCard label="Avg. resolution" value={DASH} sub="Not tracked yet" />
-      </div>
+      </dl>
 
-      {/* Main grid */}
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-        {/* Left: incidents */}
-        <div className="min-w-0">
-          <section>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-base font-semibold text-white">Incidents</h2>
-
-              {/* Sliding two-option toggle */}
-              <div
-                role="tablist"
-                className="relative grid grid-cols-2 rounded-xl border border-[#1a2029] bg-[#0d1117] p-1"
-              >
-                <span
-                  aria-hidden
-                  className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-xl bg-[#1c2432] transition-transform duration-200 ease-out"
-                  style={{ transform: tab === "resolved" ? "translateX(100%)" : "translateX(0)" }}
-                />
-                <ToggleButton
-                  active={tab === "active"}
-                  onClick={() => setTab("active")}
-                  label="Active"
-                  count={activeIncidents.length}
-                />
-                <ToggleButton
-                  active={tab === "resolved"}
-                  onClick={() => setTab("resolved")}
-                  label="Resolved"
-                  count={resolvedIncidents.length}
-                />
-              </div>
-            </div>
-
-            {visible.length > 0 ? (
-              <div className="space-y-3">
-                {visible.map((incident) => (
-                  <IncidentRow key={incident.id} incident={incident} />
-                ))}
-              </div>
-            ) : (
-              <div className={`${CARD} py-16 text-center`}>
-                <p className="text-sm text-[#8b94a3]">
-                  {tab === "active" ? "No active incidents" : "No resolved incidents"}
-                </p>
-                <p className="mt-1 text-xs text-[#5f6877]">
-                  {tab === "active" ? "Things are running smoothly" : "Resolved incidents will show up here"}
-                </p>
-              </div>
-            )}
-
-            {/* Pagination */}
-            {list.length > PAGE_SIZE && (
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-[13px] text-[#8b94a3]">
-                  Showing {start + 1}
-                  {"\u2013"}
-                  {Math.min(start + PAGE_SIZE, list.length)} of {list.length}
-                </p>
-                <div className="flex items-center gap-1">
-                  <PageBtn disabled={page === 1} onClick={() => setPage(page - 1)} aria-label="Previous page">
-                    <ChevronLeft className="h-4 w-4" />
-                  </PageBtn>
-                  {pageList(page, totalPages).map((p, i) =>
-                    p === "..." ? (
-                      <span key={`gap-${i}`} className="px-1 text-sm text-[#5f6877]">
-                        ...
-                      </span>
-                    ) : (
-                      <PageBtn key={p} active={p === page} onClick={() => setPage(p)}>
-                        {p}
-                      </PageBtn>
-                    )
-                  )}
-                  <PageBtn disabled={page === totalPages} onClick={() => setPage(page + 1)} aria-label="Next page">
-                    <ChevronRight className="h-4 w-4" />
-                  </PageBtn>
-                </div>
-              </div>
-            )}
-          </section>
-        </div>
-
-        {/* Right: live activity + health */}
-        <div className="min-w-0 space-y-8">
-          <section>
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-white">Live activity</h2>
-              <span className="flex items-center gap-1 text-xs text-[#34d399]">
-                <Radio className="h-3 w-3" /> streaming
-              </span>
-            </div>
-            {/* TODO: feed this from an activity/events endpoint when one exists */}
-            <div className={`${CARD} px-5 py-10 text-center text-sm text-[#8b94a3]`}>
-              No recent activity
-            </div>
-          </section>
-
-          <section>
-            <h2 className="mb-4 text-base font-semibold text-white">Operational health</h2>
-            <div className={`${CARD} divide-y divide-[#1a2029]`}>
-              <HealthRow icon={<Flame className="h-4 w-4 text-[#f97316]" />} label="SLO burn rate" value={DASH} valueClass="text-[#f97316]" />
-              <HealthRow icon={<Activity className="h-4 w-4 text-[#8b94a3]" />} label="Incidents (loaded)" value={String(incidents.length)} />
-              <HealthRow icon={<CircleCheck className="h-4 w-4 text-[#8b94a3]" />} label="Resolved" value={String(resolvedIncidents.length)} />
-            </div>
-          </section>
-        </div>
-      </div>
-
-      {/* Charts */}
-      <div className="mt-8 grid gap-6 lg:grid-cols-2">
-        <section>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-semibold text-white">Incidents this week</h2>
-            <span className="text-[13px] text-[#8b94a3]">Last 7 days</span>
-          </div>
-          <div className={`${CARD} p-5`}>
-            <svg viewBox="0 0 700 200" preserveAspectRatio="none" className="h-44 w-full">
-              <defs>
-                <linearGradient id="weekFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.28" />
-                  <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              <path d={area} fill="url(#weekFill)" />
-              <path d={line} fill="none" stroke="#3b82f6" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-            </svg>
-            <div className="mt-2 flex justify-between px-1 text-xs text-[#8b94a3]">
-              {days.map((d) => (
-                <span key={d.toISOString()}>
-                  {d.toLocaleDateString("en-US", { weekday: "short" })}
-                </span>
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        {/* Incidents */}
+        <section aria-labelledby="incidents-title" className="min-w-0">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+            <h2 id="incidents-title" className="title-section text-foreground">
+              Incidents
+            </h2>
+            <div
+              role="tablist"
+              aria-label="Incident state"
+              onKeyDown={onTabKeyDown}
+              className="flex gap-1 rounded-md border border-border bg-field p-0.5"
+            >
+              {(["active", "resolved"] as Tab[]).map((t) => (
+                <button
+                  key={t}
+                  id={`tab-${t}`}
+                  role="tab"
+                  aria-selected={tab === t}
+                  aria-controls="incident-list"
+                  tabIndex={tab === t ? 0 : -1}
+                  onClick={() => setTab(t)}
+                  className={`rounded-[3px] px-3 py-1 text-sm font-medium capitalize transition-colors pointer-coarse:py-2.5 ${
+                    tab === t ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {t}
+                  <span className="tnum ml-1.5 text-xs opacity-80">{(t === "active" ? active : resolved).length}</span>
+                </button>
               ))}
             </div>
           </div>
-        </section>
 
-        <section>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-semibold text-white">Severity distribution</h2>
-            <span className="text-[13px] text-[#8b94a3]">{incidents.length} total</span>
-          </div>
-          <div className={`${CARD} space-y-5 p-6`}>
-            {sevCounts.map(({ sev, count }) => (
-              <div key={sev} className="flex items-center gap-4">
-                <span className="w-12 text-sm font-medium text-white">{sevLabel(sev)}</span>
-                <div className="h-1.5 flex-1 overflow-hidden rounded-sm bg-[#171d27]">
-                  <div
-                    className={`h-full rounded-sm ${SEVERITY_STYLES[sev].bar}`}
-                    style={{ width: `${(count / maxSev) * 100}%` }}
-                  />
-                </div>
-                <span className="w-5 text-right text-xs text-[#8b94a3]">{count}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
-    </div>
-  );
-}
-
-function ToggleButton({
-  active,
-  onClick,
-  label,
-  count,
-}: {
-  active: boolean;
-  onClick: () => void;
-  label: string;
-  count: number;
-}) {
-  return (
-    <button
-      role="tab"
-      aria-selected={active}
-      onClick={onClick}
-      className={`relative z-10 flex items-center justify-center gap-2 rounded px-4 py-1.5 text-sm font-medium transition-colors ${
-        active ? "text-white" : "text-[#8b94a3] hover:text-white"
-      }`}
-    >
-      {label}
-      <span
-        className={`rounded px-1.5 text-xs ${
-          active ? "bg-[#2a3447] text-white" : "bg-[#151b25] text-[#8b94a3]"
-        }`}
-      >
-        {count}
-      </span>
-    </button>
-  );
-}
-
-function PageBtn({
-  children,
-  onClick,
-  active = false,
-  disabled = false,
-  ...rest
-}: {
-  children: React.ReactNode;
-  onClick: () => void;
-  active?: boolean;
-  disabled?: boolean;
-  "aria-label"?: string;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      {...rest}
-      className={`flex h-8 min-w-8 items-center justify-center rounded-md border px-2 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-        active
-          ? "border-[#2563eb] bg-[#2563eb] text-white"
-          : "border-[#1a2029] bg-[#0d1117] text-[#8b94a3] hover:border-[#2a3342] hover:text-white"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function StatCard({
-  label,
-  value,
-  sub,
-  valueClass = "text-white",
-}: {
-  label: string;
-  value: string;
-  sub: string;
-  valueClass?: string;
-}) {
-  return (
-    <div className={`${CARD} p-4`}>
-      <p className="text-[13px] text-[#8b94a3]">{label}</p>
-      <p className={`mt-2 text-[28px] font-semibold leading-none ${valueClass}`}>{value}</p>
-      <p className="mt-3 truncate text-xs text-[#6b7585]">{sub}</p>
-    </div>
-  );
-}
-
-function HealthRow({
-  icon,
-  label,
-  value,
-  valueClass = "text-white",
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  valueClass?: string;
-}) {
-  return (
-    <div className="flex items-center gap-3 px-5 py-3.5">
-      {icon}
-      <span className="flex-1 text-sm text-white">{label}</span>
-      <span className={`text-sm font-semibold ${valueClass}`}>{value}</span>
-    </div>
-  );
-}
-
-// Single incident row component
-// Extracted into its own component to keep the page component clean
-function IncidentRow({ incident }: { incident: Incident }) {
-  const sev = SEVERITY_STYLES[incident.severity];
-  const description = (incident as { description?: string }).description;
-
-  return (
-    <Link
-      href={`/incidents/${incident.id}`}
-      className={`${CARD} block p-5 transition-colors hover:border-[#2a3342] hover:bg-[#0f141c]`}
-    >
-      {/* Top: chips + elapsed time */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={`flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium ${sev.chip}`}>
-            <span className={`h-1.5 w-1.5 rounded-full ${sev.dot}`} />
-            {sevLabel(incident.severity)}
-          </span>
-          <span
-            className={`rounded-md border px-2 py-0.5 text-xs font-medium ${
-              STATUS_CHIP[incident.status] ?? STATUS_CHIP.CLOSED
-            }`}
+          <div
+            id="incident-list"
+            role="tabpanel"
+            aria-labelledby={`tab-${tab}`}
+            className={`${PANEL} overflow-hidden`}
           >
-            {incident.status}
-          </span>
-        </div>
-        <span className="flex shrink-0 items-center gap-1.5 text-[13px] text-[#8b94a3]">
-          <Clock className="h-3.5 w-3.5" />
-          {elapsed(incident.createdAt)}
-        </span>
-      </div>
-
-      {/* Title + description */}
-      <h3 className="mt-3 text-base font-semibold text-white">{incident.title}</h3>
-      {description && (
-        <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-[#8b94a3]">{description}</p>
-      )}
-
-      {/* Footer: avatars + counts + id */}
-      <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#1a2029] pt-3.5 text-[13px] text-[#8b94a3]">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex -space-x-2">
-            {incident.responders.slice(0, 4).map((r, idx) => (
-              <span
-                key={idx}
-                className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#0d1117] bg-[#1a202b] text-[10px] font-semibold text-white"
-              >
-                {initialsOf(r)}
-              </span>
-            ))}
+            {visible.length > 0 ? (
+              <ul className="divide-y divide-border">
+                {visible.map((incident) => (
+                  <IncidentRow key={incident.id} incident={incident} now={now} />
+                ))}
+              </ul>
+            ) : (
+              <EmptyState
+                title={tab === "active" ? "No active incidents" : "No resolved incidents"}
+                hint={tab === "active" ? "Things are running smoothly." : "Resolved incidents will show up here."}
+              />
+            )}
           </div>
-          <span className="truncate">
-            {incident.tasks.length} tasks {DOT} {incident.responders.length} responders
+
+          {list.length > PAGE_SIZE && (
+            <div className="mt-3 flex items-center justify-between gap-3 text-sm text-muted-foreground">
+              <p className="tnum">
+                {start + 1}–{Math.min(start + PAGE_SIZE, list.length)} of {list.length}
+              </p>
+              <nav aria-label="Incident pages" className="flex items-center gap-1">
+                <button className="btn btn-secondary btn-sm btn-icon" disabled={page === 1} onClick={() => setPage(page - 1)} aria-label="Previous page">
+                  <ChevronLeft className="h-4 w-4" aria-hidden />
+                </button>
+                <span className="tnum px-2">
+                  {page} / {totalPages}
+                </span>
+                <button className="btn btn-secondary btn-sm btn-icon" disabled={page === totalPages} onClick={() => setPage(page + 1)} aria-label="Next page">
+                  <ChevronRight className="h-4 w-4" aria-hidden />
+                </button>
+              </nav>
+            </div>
+          )}
+        </section>
+
+        {/* Side: assigned + activity */}
+        <div className="min-w-0 space-y-8">
+          <section aria-labelledby="mine-title">
+            <PanelHeader id="mine-title" title="Assigned to you" count={myTasks.length} />
+            <div className={PANEL}>
+              {myTasks.length === 0 ? (
+                <EmptyState title="Nothing claimed" hint="Claim a task in an incident room and it shows up here." />
+              ) : (
+                <ul className="divide-y divide-border">
+                  {myTasks.map(({ task, incident }) => (
+                    <li key={task.id}>
+                      <Link
+                        href={`/incidents/${incident.id}`}
+                        className={`${severityOf(incident.severity).spine} row-link block px-4 py-3`}
+                      >
+                        <p className="text-sm font-medium text-foreground">{task.title}</p>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                          <span className="font-mono">{shortId(incident.id)}</span> · {incident.title}
+                        </p>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+
+          <section aria-labelledby="activity-title">
+            <PanelHeader id="activity-title" title="Recent activity" />
+            <div className={PANEL}>
+              {activity.length === 0 ? (
+                <EmptyState title="No recent activity" hint="Events from your incidents appear here." />
+              ) : (
+                <ul className="divide-y divide-border">
+                  {activity.map(({ event, incident }) => (
+                    <li key={event.id}>
+                      <Link href={`/incidents/${incident.id}`} className="row-link block px-4 py-2.5">
+                        <p className="text-sm text-foreground">
+                          {EVENT_LABELS[event.type] ?? event.type}
+                          <span className="text-muted-foreground">{event.actor ? ` · ${event.actor.name}` : ""}</span>
+                        </p>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                          {incident.title} · <time dateTime={event.createdAt}>{timeAgo(event.createdAt, now)}</time>
+                        </p>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+        </div>
+      </div>
+
+      {/* Distribution */}
+      <div className="grid gap-8 lg:grid-cols-2">
+        <section aria-labelledby="week-title">
+          <PanelHeader id="week-title" title="Declared this week">
+            <span>Last 7 days</span>
+          </PanelHeader>
+          <div className={`${PANEL} p-5`}>
+            <ul className="grid h-36 grid-cols-7 items-end gap-3">
+              {days.map((d, i) => (
+                <li key={d.toISOString()} className="flex h-full flex-col items-center justify-end gap-1.5">
+                  <span className="tnum text-xs text-muted-foreground">
+                    <span className="sr-only">{d.toLocaleDateString("en-US", { weekday: "long" })}: </span>
+                    {weekCounts[i]}
+                  </span>
+                  <span
+                    aria-hidden
+                    className="w-full rounded-t-[3px] bg-primary"
+                    style={{ height: `${Math.max(weekCounts[i] > 0 ? 6 : 2, (weekCounts[i] / maxWeek) * 100)}%`, opacity: weekCounts[i] > 0 ? 1 : 0.25 }}
+                  />
+                </li>
+              ))}
+            </ul>
+            <ul aria-hidden className="mt-2 grid grid-cols-7 gap-3 text-center text-xs text-muted-foreground">
+              {days.map((d) => (
+                <li key={d.toISOString()}>{d.toLocaleDateString("en-US", { weekday: "short" })}</li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section aria-labelledby="sev-title">
+          <PanelHeader id="sev-title" title="By severity">
+            <span>{incidents.length} total</span>
+          </PanelHeader>
+          <ul className={`${PANEL} space-y-4 p-5`}>
+            {sevCounts.map(({ sev, count }) => (
+              <li key={sev} className="grid grid-cols-[3.5rem_minmax(0,1fr)_2rem] items-center gap-3">
+                <span className="text-sm font-medium text-foreground">{SEVERITY[sev].label}</span>
+                <span aria-hidden className="h-2 overflow-hidden rounded-[2px] bg-elevated">
+                  <span className={`block h-full rounded-[2px] ${SEVERITY[sev].bar}`} style={{ width: `${(count / maxSev) * 100}%` }} />
+                </span>
+                <span className="tnum text-right text-sm text-muted-foreground">{count}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+// One cell of the key-figures band. The parent supplies the 1px rule via gap + bg-border.
+function Figure({ label, value, note, tone }: { label: string; value: string; note: string; tone?: string }) {
+  return (
+    <div className="min-w-0 bg-surface px-5 py-4">
+      <dt className="label-xs">{label}</dt>
+      <dd className={`tnum mt-1 text-3xl font-semibold leading-none ${tone ?? "text-foreground"}`}>{value}</dd>
+      <dd className="mt-2 truncate text-xs text-muted-foreground">{note}</dd>
+    </div>
+  );
+}
+
+function IncidentRow({ incident, now }: { incident: Incident; now: number }) {
+  const sev = severityOf(incident.severity);
+  const finished = isFinished(incident);
+  const endMs = finished && incident.resolvedAt ? new Date(incident.resolvedAt).getTime() : now;
+
+  return (
+    <li>
+      <Link href={`/incidents/${incident.id}`} className={`${sev.spine} row-link block px-4 py-3.5`}>
+        <div className="flex flex-wrap items-center gap-2">
+          <SeverityChip severity={incident.severity} />
+          <StatusPill status={incident.status} />
+          <span className="ml-auto font-mono text-xs text-muted-foreground">{shortId(incident.id)}</span>
+        </div>
+        <h3 className="title-section mt-2 text-foreground">{incident.title}</h3>
+        {incident.description && (
+          <p className="mt-0.5 line-clamp-1 text-sm text-muted-foreground">{incident.description}</p>
+        )}
+        <div className="mt-2.5 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex -space-x-1.5">
+              {incident.responders.slice(0, 4).map((r) => (
+                <span key={r.userId} className="rounded-md ring-2 ring-surface">
+                  <Avatar name={r.user?.name} size="sm" />
+                </span>
+              ))}
+            </span>
+            <span className="truncate">
+              {plural(incident.responders.length, "responder", "responders")} ·{" "}
+              {plural(incident.tasks.length, "task", "tasks")}
+            </span>
+          </div>
+          <span className="tnum shrink-0 font-mono">
+            {finished ? "Lasted " : "Open "}
+            {elapsedSince(incident.createdAt, endMs)}
           </span>
         </div>
-        <span className="shrink-0 text-xs text-[#6b7585]">INC-{String(incident.id).slice(0, 6)}</span>
-      </div>
-    </Link>
+      </Link>
+    </li>
   );
 }

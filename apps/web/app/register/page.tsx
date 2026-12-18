@@ -50,8 +50,8 @@ export default function RegisterPage() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-3.5 mt-8">
-        <div className="space-y-1">
+      <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
+        <div className="space-y-1.5">
           <label htmlFor="name" className={labelClass}>
             Full name
           </label>
@@ -67,7 +67,7 @@ export default function RegisterPage() {
           />
         </div>
 
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <label htmlFor="email" className={labelClass}>
             Work email
           </label>
@@ -83,7 +83,7 @@ export default function RegisterPage() {
           />
         </div>
 
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <label htmlFor="password" className={labelClass}>
             Password
           </label>
@@ -103,7 +103,7 @@ export default function RegisterPage() {
               type="button"
               onClick={() => setShowPassword((v) => !v)}
               aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+              className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground"
             >
               {showPassword ? (
                 <EyeOff className="h-4 w-4" />
@@ -125,8 +125,14 @@ export default function RegisterPage() {
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
         Already have an account?{" "}
-        <Link href="/login" className="text-primary hover:text-primary/80">
+        <Link href="/login" className="font-medium text-primary hover:underline">
           Sign in
+        </Link>
+      </p>
+      <p className="mt-2 text-center text-sm text-muted-foreground">
+        Have an admin invite?{" "}
+        <Link href="/register/admin" className="font-medium text-primary hover:underline">
+          Register as admin
         </Link>
       </p>
     </AuthShell>

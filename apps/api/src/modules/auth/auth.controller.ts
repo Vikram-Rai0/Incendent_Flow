@@ -1,12 +1,15 @@
 import { Request, Response } from "express";
-import { registerSchema } from "./auth.schemas";
-import { registerUser } from "./auth.service";
-
-import { loginSchema } from "./auth.schemas";
-import { loginUser } from "./auth.service";
-
-import { refreshAccessToken, logoutUser } from "./auth.service";
-import { verifyRefreshToken } from "./tokens";
+import { forgotPasswordSchema, loginSchema, registerAdminSchema, registerSchema, resetPasswordSchema } from "./auth.schemas";
+import {
+  loginUser,
+  logoutUser,
+  refreshAccessToken,
+  registerAdmin,
+  registerUser,
+  requestPasswordReset,
+  resetPassword,
+} from "./auth.service";
+import { passwordResetMailConfigured } from "./mailer";
 
 export async function registerHandler(req: Request, res: Response) {
   const parsed = registerSchema.safeParse(req.body);
@@ -96,4 +99,59 @@ export async function logoutHandler(req: Request, res: Response) {
   });
 
   return res.status(200).json({ message: "Logged out" });
+}
+
+const RESET_ACCEPTED = {
+  message: "If an account exists for that email, a reset link is on its way.",
+};
+
+export async function forgotPasswordHandler(req: Request, res: Response) {
+  const parsed = forgotPasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Invalid input", details: parsed.error.flatten() });
+  }
+
+  if (!passwordResetMailConfigured()) {
+    return res.status(503).json({ error: "Password reset email is not configured" });
+  }
+
+  await requestPasswordReset(parsed.data.email);
+  return res.status(200).json(RESET_ACCEPTED);
+}
+
+export async function resetPasswordHandler(req: Request, res: Response) {
+  const parsed = resetPasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Invalid input", details: parsed.error.flatten() });
+  }
+
+  const result = await resetPassword(parsed.data.token, parsed.data.password);
+  if (result.outcome === "invalid") {
+    return res.status(400).json({ error: "This reset link is invalid or has expired" });
+  }
+
+  return res.status(200).json({ message: "Password updated. Sign in with the new password." });
+}
+
+export async function registerAdminHandler(req: Request, res: Response) {
+  const parsed = registerAdminSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Invalid input", details: parsed.error.flatten() });
+  }
+
+  const { email, password, name, inviteCode } = parsed.data;
+  const result = await registerAdmin(email, password, name, inviteCode);
+
+  if (result.outcome === "unavailable") {
+    return res.status(503).json({ error: "Admin registration is not available" });
+  }
+  if (result.outcome === "invalid_invite") {
+    return res.status(403).json({ error: "Invalid invite code" });
+  }
+  if (result.outcome === "conflict") {
+    return res.status(409).json({ error: "An account with this email already exists" });
+  }
+
+  const { passwordHash, ...safeUser } = result.user;
+  return res.status(201).json({ user: safeUser });
 }

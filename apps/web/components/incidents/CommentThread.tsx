@@ -6,6 +6,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { Comment } from "@/lib/api";
+import { Avatar, PANEL, PanelHeader } from "@/components/ui/kit";
 
 interface Props {
   comments: Comment[];
@@ -28,7 +29,7 @@ export function CommentThread({ comments, currentUserId, onPostComment }: Props)
 
   // Auto-scroll to bottom when new comments arrive
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [comments.length]);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -53,42 +54,53 @@ export function CommentThread({ comments, currentUserId, onPostComment }: Props)
   }
 
   return (
-    <section>
-      <h2 className="text-base font-semibold text-white mb-4">Discussion</h2>
+    <section aria-labelledby="discussion-title">
+      <PanelHeader title="Discussion" count={comments.length} />
+      <h2 id="discussion-title" className="sr-only">
+        Discussion
+      </h2>
 
-      <div className="bg-gray-900/60 border border-gray-800 rounded-xl overflow-hidden">
-        <div className="p-5 space-y-5 max-h-[28rem] overflow-y-auto">
+      <div className={`${PANEL} overflow-hidden`}>
+        <div
+          role="log"
+          aria-live="polite"
+          aria-label="Discussion messages"
+          className="max-h-[26rem] min-h-40 space-y-4 overflow-y-auto p-4"
+        >
           {comments.length === 0 ? (
-            <p className="text-gray-600 text-sm text-center py-4">
-              No comments yet
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              No comments yet. Share what you are seeing.
             </p>
           ) : (
             comments.map((comment) => {
               const isMe = comment.userId === currentUserId;
-              const name =
-                comment.author?.name ?? (isMe ? "You" : `${comment.userId.slice(0, 8)}…`);
+              const name = comment.author?.name ?? (isMe ? "You" : `${comment.userId.slice(0, 8)}…`);
 
               return (
-                <div key={comment.id}>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-medium text-white">
-                      {name}
-                      {isMe && comment.author && (
-                        <span className="text-gray-500 font-normal"> (you)</span>
-                      )}
-                    </span>
-                    {comment.author?.role && (
-                      <span className="px-1.5 py-0.5 rounded bg-gray-800 border border-gray-700 text-[10px] text-gray-400">
-                        {comment.author.role}
+                <div key={comment.id} className="flex gap-3">
+                  <Avatar name={name} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                      <span className="font-semibold text-foreground">
+                        {name}
+                        {isMe && comment.author && (
+                          <span className="font-normal text-muted-foreground"> (you)</span>
+                        )}
                       </span>
-                    )}
-                    <span className="text-xs text-gray-500 font-mono">
-                      {formatTime(comment.createdAt)}
-                    </span>
+                      {comment.author?.role && (
+                        <span className="text-xs text-muted-foreground">{comment.author.role}</span>
+                      )}
+                      <time
+                        dateTime={comment.createdAt}
+                        className="tnum font-mono text-xs text-muted-foreground"
+                      >
+                        {formatTime(comment.createdAt)}
+                      </time>
+                    </p>
+                    <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-foreground/90">
+                      {comment.body}
+                    </p>
                   </div>
-                  <p className="text-sm text-gray-300 mt-1 whitespace-pre-wrap">
-                    {comment.body}
-                  </p>
                 </div>
               );
             })
@@ -96,23 +108,23 @@ export function CommentThread({ comments, currentUserId, onPostComment }: Props)
           <div ref={bottomRef} />
         </div>
 
-        <form onSubmit={handleSubmit} className="border-t border-gray-800 p-4">
+        <form onSubmit={handleSubmit} className="border-t border-border bg-elevated p-3">
+          <label htmlFor="comment-body" className="sr-only">
+            Write an update
+          </label>
           <textarea
+            id="comment-body"
             value={body}
             onChange={(e) => setBody(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Write an update…"
             rows={3}
-            className="w-full px-3 py-2 bg-gray-950 border border-gray-700 rounded-lg text-white text-sm placeholder-gray-500 focus:outline-none focus:border-blue-500 resize-none"
+            className="field resize-none"
           />
-          <div className="flex items-center justify-between mt-3">
-            <span className="text-xs text-gray-500">Ctrl ↵ to send</span>
-            <button
-              type="submit"
-              disabled={loading || !body.trim()}
-              className="px-4 py-1.5 bg-blue-500 hover:bg-blue-400 disabled:opacity-40 text-white text-sm rounded-lg transition-colors"
-            >
-              {loading ? "Sending..." : "Send"}
+          <div className="mt-2 flex items-center justify-between">
+            <span className="text-xs text-muted-foreground">Ctrl + Enter to send</span>
+            <button type="submit" disabled={loading || !body.trim()} className="btn btn-primary btn-sm">
+              {loading ? "Sending..." : "Post update"}
             </button>
           </div>
         </form>
