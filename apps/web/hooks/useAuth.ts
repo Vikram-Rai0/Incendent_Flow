@@ -8,6 +8,7 @@ import { useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth.store";
 import { authApi } from "@/lib/api";
+import { disconnectSocket } from "@/lib/socket";
 
 export function useAuth() {
   const router = useRouter();
@@ -50,6 +51,7 @@ export function useAuth() {
     } catch {
       // Even if the API call fails, still clear local state
     }
+    disconnectSocket();
     clearAuth();
     router.push("/login");
   }
