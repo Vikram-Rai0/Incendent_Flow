@@ -38,6 +38,13 @@ export function getPreference(): ThemePreference {
   return current;
 }
 
+export function getResolvedTheme(): "light" | "dark" {
+  const preference = getPreference();
+  return preference === "system" ? (systemPrefersDark() ? "dark" : "light") : preference;
+}
+
+export const getServerResolvedTheme = (): "light" => "light";
+
 export function setPreference(pref: ThemePreference) {
   current = pref;
   try {
@@ -57,7 +64,10 @@ export function subscribe(onChange: () => void) {
 
   const media = window.matchMedia("(prefers-color-scheme: dark)");
   const onSystem = () => {
-    if (getPreference() === "system") applyTheme("system");
+    if (getPreference() === "system") {
+      applyTheme("system");
+      onChange();
+    }
   };
   const onStorage = (e: StorageEvent) => {
     if (e.key !== THEME_KEY) return;
