@@ -5,7 +5,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Plus } from "lucide-react";
 import { incidentsApi } from "@/lib/api";
 import { PANEL, SEVERITY, SEVERITY_ORDER } from "@/components/ui/kit";
 
@@ -138,6 +138,7 @@ export default function NewIncidentPage() {
             Cancel
           </button>
           <button type="submit" disabled={loading} className="btn btn-primary">
+            <Plus className="h-4 w-4" aria-hidden />
             {loading ? "Declaring incident..." : "Declare incident"}
           </button>
         </div>

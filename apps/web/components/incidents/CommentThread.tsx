@@ -5,8 +5,12 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { ChevronDown, Plus } from "lucide-react";
 import { Comment } from "@/lib/api";
 import { Avatar, PANEL, PanelHeader } from "@/components/ui/kit";
+
+const INITIAL_VISIBLE = 5;
+const SHOW_MORE_COUNT = 5;
 
 interface Props {
   comments: Comment[];
@@ -25,7 +29,9 @@ function formatTime(dateString: string) {
 export function CommentThread({ comments, currentUserId, onPostComment }: Props) {
   const [body, setBody] = useState("");
   const [loading, setLoading] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const visibleComments = comments.slice(-visibleCount);
 
   // Auto-scroll to bottom when new comments arrive
   useEffect(() => {
@@ -61,51 +67,63 @@ export function CommentThread({ comments, currentUserId, onPostComment }: Props)
       </h2>
 
       <div className={`${PANEL} overflow-hidden`}>
-        <div
-          role="log"
-          aria-live="polite"
-          aria-label="Discussion messages"
-          className="max-h-[26rem] min-h-40 space-y-4 overflow-y-auto p-4"
-        >
-          {comments.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              No comments yet. Share what you are seeing.
-            </p>
-          ) : (
-            comments.map((comment) => {
-              const isMe = comment.userId === currentUserId;
-              const name = comment.author?.name ?? (isMe ? "You" : `${comment.userId.slice(0, 8)}…`);
+        <div className="flex h-96 flex-col">
+          <div
+            role="log"
+            aria-live="polite"
+            aria-label="Discussion messages"
+            className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4"
+          >
+            {comments.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                No comments yet. Share what you are seeing.
+              </p>
+            ) : (
+              visibleComments.map((comment) => {
+                const isMe = comment.userId === currentUserId;
+                const name = comment.author?.name ?? (isMe ? "You" : `${comment.userId.slice(0, 8)}…`);
 
-              return (
-                <div key={comment.id} className="flex gap-3">
-                  <Avatar name={name} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
-                      <span className="font-semibold text-foreground">
-                        {name}
-                        {isMe && comment.author && (
-                          <span className="font-normal text-muted-foreground"> (you)</span>
+                return (
+                  <div key={comment.id} className="flex gap-3">
+                    <Avatar name={name} size="sm" />
+                    <div className="min-w-0 flex-1">
+                      <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                        <span className="font-semibold text-foreground">
+                          {name}
+                          {isMe && comment.author && (
+                            <span className="font-normal text-muted-foreground"> (you)</span>
+                          )}
+                        </span>
+                        {comment.author?.role && (
+                          <span className="text-xs text-muted-foreground">{comment.author.role}</span>
                         )}
-                      </span>
-                      {comment.author?.role && (
-                        <span className="text-xs text-muted-foreground">{comment.author.role}</span>
-                      )}
-                      <time
-                        dateTime={comment.createdAt}
-                        className="tnum font-mono text-xs text-muted-foreground"
-                      >
-                        {formatTime(comment.createdAt)}
-                      </time>
-                    </p>
-                    <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-foreground/90">
-                      {comment.body}
-                    </p>
+                        <time
+                          dateTime={comment.createdAt}
+                          className="tnum font-mono text-xs text-muted-foreground"
+                        >
+                          {formatTime(comment.createdAt)}
+                        </time>
+                      </p>
+                      <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-foreground/90">
+                        {comment.body}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              );
-            })
+                );
+              })
+            )}
+            <div ref={bottomRef} />
+          </div>
+          {comments.length > visibleCount && (
+            <button
+              type="button"
+              onClick={() => setVisibleCount((count) => Math.min(count + SHOW_MORE_COUNT, comments.length))}
+              className="flex w-full shrink-0 items-center justify-center gap-1 border-t border-border bg-surface py-2 text-sm font-medium text-primary hover:bg-accent"
+            >
+              View more ({comments.length - visibleCount} older)
+              <ChevronDown className="h-4 w-4" aria-hidden />
+            </button>
           )}
-          <div ref={bottomRef} />
         </div>
 
         <form onSubmit={handleSubmit} className="border-t border-border bg-elevated p-3">
@@ -124,6 +142,7 @@ export function CommentThread({ comments, currentUserId, onPostComment }: Props)
           <div className="mt-2 flex items-center justify-between">
             <span className="text-xs text-muted-foreground">Ctrl + Enter to send</span>
             <button type="submit" disabled={loading || !body.trim()} className="btn btn-primary btn-sm">
+              <Plus className="h-4 w-4" aria-hidden />
               {loading ? "Sending..." : "Post update"}
             </button>
           </div>

@@ -4,7 +4,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import { Task, ClaimResult } from "@/lib/api";
 import { PANEL, PanelHeader } from "@/components/ui/kit";
 
@@ -67,8 +67,9 @@ export function TaskList({ tasks, currentUserId, onClaimTask, onCompleteTask, on
           <button
             onClick={() => setShowForm(!showForm)}
             aria-expanded={showForm}
-            className="font-medium text-primary hover:underline"
+            className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
           >
+            <Plus className="h-4 w-4" aria-hidden />
             Add task
           </button>
         </div>
@@ -90,6 +91,7 @@ export function TaskList({ tasks, currentUserId, onClaimTask, onCompleteTask, on
               className="field min-w-0 flex-1 basis-56"
             />
             <button type="submit" disabled={adding || !newTaskTitle.trim()} className="btn btn-primary">
+              <Plus className="h-4 w-4" aria-hidden />
               {adding ? "Adding..." : "Add task"}
             </button>
             <button type="button" onClick={() => setShowForm(false)} className="btn btn-ghost">

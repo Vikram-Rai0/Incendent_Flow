@@ -107,7 +107,7 @@ export default function IncidentRoomPage() {
     incident.responders.find((r) => r.userId === incident.commanderId)?.user?.name ?? null;
 
   return (
-    <div className="mx-auto max-w-[1500px]">
+    <div className="mx-auto max-w-[1500px] lg:flex lg:h-[calc(100dvh-7.5rem)] lg:min-h-[calc(100dvh-7.5rem)] lg:flex-col">
       {/* Header: severity spine, identity, lifecycle and actions */}
       <header className={`${PANEL} ${sev.spine} mb-6 p-5`}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -157,9 +157,9 @@ export default function IncidentRoomPage() {
         )}
       </header>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,380px)]">
+      <div className="grid grid-cols-1 gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(300px,380px)]">
         {/* Main column: what needs doing, then the record */}
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-6 lg:flex lg:min-h-0 lg:flex-col">
           <TaskList
             tasks={incident.tasks}
             currentUserId={currentUserId}
@@ -168,7 +168,7 @@ export default function IncidentRoomPage() {
             onCreateTask={createTask}
           />
 
-          <section aria-label="Incident record">
+          <section aria-label="Incident record" className="lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
             <div role="tablist" aria-label="Incident record" className="mb-3 flex gap-1 border-b border-border">
               {TABS.map((t) => {
                 const selected = tab === t.id;
@@ -197,7 +197,12 @@ export default function IncidentRoomPage() {
               })}
             </div>
 
-            <div id="record-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+            <div
+              id="record-panel"
+              role="tabpanel"
+              aria-labelledby={`tab-${tab}`}
+              className="lg:min-h-0 lg:flex-1"
+            >
               {tab === "timeline" && <Timeline events={incident.timelineEvents} />}
               {tab === "decisions" && (
                 <DecisionLog decisions={incident.decisions} onLogDecision={logDecision} />
@@ -208,7 +213,7 @@ export default function IncidentRoomPage() {
         </div>
 
         {/* Side column: facts, people, conversation */}
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-6 lg:self-start">
           <section aria-label="Incident details">
             <div className={`${PANEL} p-4`}>
               <PresenceBar

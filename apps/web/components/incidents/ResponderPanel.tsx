@@ -5,6 +5,7 @@
 "use client";
 
 import { useState } from "react";
+import { Plus } from "lucide-react";
 import { Responder, Task } from "@/lib/api";
 import { Avatar, PANEL, PanelHeader } from "@/components/ui/kit";
 
@@ -121,7 +122,8 @@ export function ResponderPanel({
               placeholder="Add by email"
               className="field min-w-0 flex-1"
             />
-            <button type="submit" disabled={loading || !email.trim()} className="btn btn-secondary">
+            <button type="submit" disabled={loading || !email.trim()} className="btn btn-secondary inline-flex items-center gap-1">
+              <Plus className="h-4 w-4" aria-hidden />
               {loading ? "Adding..." : "Add"}
             </button>
           </div>

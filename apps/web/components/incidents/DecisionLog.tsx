@@ -5,8 +5,12 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronDown, Plus } from "lucide-react";
 import { Decision } from "@/lib/api";
 import { PANEL } from "@/components/ui/kit";
+
+const INITIAL_VISIBLE = 5;
+const SHOW_MORE_COUNT = 5;
 
 interface Props {
   decisions: Decision[];
@@ -26,6 +30,8 @@ export function DecisionLog({ decisions, onLogDecision }: Props) {
   const [decisionText, setDecisionText] = useState("");
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
+  const visibleDecisions = decisions.slice(-visibleCount);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -52,7 +58,10 @@ export function DecisionLog({ decisions, onLogDecision }: Props) {
           aria-expanded={showForm}
           className="shrink-0 text-sm font-medium text-primary hover:underline"
         >
-          Log decision
+          <span className="inline-flex items-center gap-1">
+            <Plus className="h-4 w-4" aria-hidden />
+            Log decision
+          </span>
         </button>
       </div>
 
@@ -82,6 +91,7 @@ export function DecisionLog({ decisions, onLogDecision }: Props) {
           />
           <div className="flex gap-2">
             <button type="submit" disabled={loading || !decisionText.trim() || !reason.trim()} className="btn btn-primary">
+              <Plus className="h-4 w-4" aria-hidden />
               {loading ? "Logging..." : "Log decision"}
             </button>
             <button type="button" onClick={() => setShowForm(false)} className="btn btn-ghost">
@@ -94,26 +104,38 @@ export function DecisionLog({ decisions, onLogDecision }: Props) {
       {decisions.length === 0 ? (
         <p className="px-5 py-8 text-center text-sm text-muted-foreground">No decisions logged yet</p>
       ) : (
-        <ul className="divide-y divide-border">
-          {decisions.map((decision) => (
-            <li key={decision.id} className="spine spine-sev4 px-5 py-4" style={{ ["--spine" as string]: "var(--primary)" }}>
-              <div className="flex items-start justify-between gap-3">
-                <p className="text-sm font-semibold text-foreground">{decision.decisionText}</p>
-                <time
-                  dateTime={decision.createdAt}
-                  className="tnum shrink-0 font-mono text-xs text-muted-foreground"
-                >
-                  {formatTime(decision.createdAt)}
-                </time>
-              </div>
-              <p className="mt-1 text-sm text-muted-foreground">{decision.reason}</p>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {decision.author?.name ? `${decision.author.name} · ` : ""}
-                <span className="capitalize">{String(decision.status).toLowerCase()}</span>
-              </p>
-            </li>
-          ))}
-        </ul>
+        <div className="flex h-96 flex-col">
+          <ul className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
+            {visibleDecisions.map((decision) => (
+              <li key={decision.id} className="spine spine-sev4 px-5 py-4" style={{ ["--spine" as string]: "var(--primary)" }}>
+                <div className="flex items-start justify-between gap-3">
+                  <p className="text-sm font-semibold text-foreground">{decision.decisionText}</p>
+                  <time
+                    dateTime={decision.createdAt}
+                    className="tnum shrink-0 font-mono text-xs text-muted-foreground"
+                  >
+                    {formatTime(decision.createdAt)}
+                  </time>
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">{decision.reason}</p>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {decision.author?.name ? `${decision.author.name} · ` : ""}
+                  <span className="capitalize">{String(decision.status).toLowerCase()}</span>
+                </p>
+              </li>
+            ))}
+          </ul>
+          {decisions.length > visibleCount && (
+            <button
+              type="button"
+              onClick={() => setVisibleCount((count) => Math.min(count + SHOW_MORE_COUNT, decisions.length))}
+              className="flex w-full shrink-0 items-center justify-center gap-1 border-t border-border bg-surface py-2 text-sm font-medium text-primary hover:bg-accent"
+            >
+              View more ({decisions.length - visibleCount} older)
+              <ChevronDown className="h-4 w-4" aria-hidden />
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

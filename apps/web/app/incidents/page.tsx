@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Search } from "lucide-react";
+import { ChevronDown, Plus, Search } from "lucide-react";
 import { incidentsApi, Incident } from "@/lib/api";
 import { StatusPill } from "@/components/incidents/StatusBadge";
 import { STATUS_LABELS, STATUS_ORDER } from "@/lib/statemachine";
@@ -146,6 +146,7 @@ export default function IncidentsPage() {
           </p>
         </div>
         <Link href="/incidents/new" className="btn btn-primary">
+          <Plus className="h-4 w-4" aria-hidden />
           Declare incident
         </Link>
       </div>

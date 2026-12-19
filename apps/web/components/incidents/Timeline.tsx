@@ -1,5 +1,10 @@
+import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { TimelineEvent } from "@/lib/api";
 import { PANEL } from "@/components/ui/kit";
+
+const INITIAL_VISIBLE = 12;
+const SHOW_MORE_COUNT = 5;
 
 export const EVENT_LABELS: Record<string, string> = {
   "incident.created": "Incident created",
@@ -49,56 +54,72 @@ interface Props {
 }
 
 export function Timeline({ events }: Props) {
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
+  const visibleEvents = events.slice(-visibleCount);
+
   return (
-    <div className={`${PANEL} p-5`}>
+    <div className={`${PANEL} flex h-[calc(100dvh-12rem)] min-h-96 flex-col overflow-hidden p-5 lg:h-full lg:min-h-0`}>
       {events.length === 0 ? (
         <p className="py-4 text-center text-sm text-muted-foreground">No events yet</p>
       ) : (
-        <ol className="space-y-5">
-          {events.map((event, i) => {
-            const detail = detailOf(event);
-            // Events are oldest-first, so the newest is the LAST one
-            const isLatest = i === events.length - 1;
-            const isLast = i === events.length - 1;
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <ol className="space-y-5">
+              {visibleEvents.map((event, i) => {
+                const detail = detailOf(event);
+                const isLatest = i === visibleEvents.length - 1;
+                const isLast = i === visibleEvents.length - 1;
 
-            return (
-              <li key={event.id} className="relative grid grid-cols-[3rem_1rem_minmax(0,1fr)] gap-x-3">
-                <time
-                  dateTime={event.createdAt}
-                  className="tnum pt-0.5 text-right font-mono text-xs text-muted-foreground"
-                >
-                  {formatTime(event.createdAt)}
-                </time>
+                return (
+                  <li key={event.id} className="relative grid grid-cols-[3rem_1rem_minmax(0,1fr)] gap-x-3">
+                    <time
+                      dateTime={event.createdAt}
+                      className="tnum pt-0.5 text-right font-mono text-xs text-muted-foreground"
+                    >
+                      {formatTime(event.createdAt)}
+                    </time>
 
-                {/* Rail: a dot per event, joined by a line */}
-                <span aria-hidden className="relative flex justify-center">
-                  {!isLast && <span className="absolute left-1/2 top-3 -bottom-5 w-px -translate-x-1/2 bg-border" />}
-                  <span
-                    className={`relative mt-1.5 h-2 w-2 rounded-full ${
-                      isLatest ? "bg-primary ring-4 ring-primary/20" : "bg-input"
-                    }`}
-                  />
-                </span>
+                    {/* Rail: a dot per event, joined by a line */}
+                    <span aria-hidden className="relative flex justify-center">
+                      {!isLast && <span className="absolute left-1/2 top-3 -bottom-5 w-px -translate-x-1/2 bg-border" />}
+                      <span
+                        className={`relative mt-1.5 h-2 w-2 rounded-full ${
+                          isLatest ? "bg-primary ring-4 ring-primary/20" : "bg-input"
+                        }`}
+                      />
+                    </span>
 
-                <div className="min-w-0">
-                  <p className={`text-sm ${isLatest ? "font-semibold" : "font-medium"} text-foreground`}>
-                    {EVENT_LABELS[event.type] ?? event.type}
-                  </p>
-                  {detail && <p className="mt-0.5 break-words text-sm text-muted-foreground">{detail}</p>}
-                  {event.actor && (
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {event.actor.name}
-                      <span className="mx-1.5" aria-hidden>
-                        /
-                      </span>
-                      {event.actor.role}
-                    </p>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+                    <div className="min-w-0">
+                      <p className={`text-sm ${isLatest ? "font-semibold" : "font-medium"} text-foreground`}>
+                        {EVENT_LABELS[event.type] ?? event.type}
+                      </p>
+                      {detail && <p className="mt-0.5 break-words text-sm text-muted-foreground">{detail}</p>}
+                      {event.actor && (
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {event.actor.name}
+                          <span className="mx-1.5" aria-hidden>
+                            /
+                          </span>
+                          {event.actor.role}
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+          {events.length > visibleCount && (
+            <button
+              type="button"
+              onClick={() => setVisibleCount((count) => Math.min(count + SHOW_MORE_COUNT, events.length))}
+              className="mt-3 flex w-full shrink-0 items-center justify-center gap-1 border-t border-border bg-surface py-2 text-sm font-medium text-primary hover:bg-accent"
+            >
+              View more ({events.length - visibleCount} older)
+              <ChevronDown className="h-4 w-4" aria-hidden />
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
