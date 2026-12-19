@@ -6,6 +6,7 @@ import { verifyAccessToken } from "../modules/auth/tokens";
 import { prisma } from "../db/prisma";
 import { getIncident } from "../modules/incidents/incidents.service";
 import { canAccessIncident } from "../modules/incidents/access";
+import { notificationRoom } from "./broadcaster";
 
 // Extend Socket type to carry our user identity
 interface AuthenticatedSocket extends Socket {
@@ -49,6 +50,7 @@ export function registerSocketHandlers(io: Server) {
   io.on("connection", (socket) => {
     const authedSocket = socket as AuthenticatedSocket;
     console.log(`Socket connected: ${authedSocket.userName} (${authedSocket.userId})`);
+    socket.join(notificationRoom(authedSocket.userId));
 
     // ── Join an incident room ──────────────────────────────────
     socket.on("incident:join", async (incidentId: string) => {

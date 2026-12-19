@@ -5,14 +5,15 @@
 import { io, Socket } from "socket.io-client";
 
 let socket: Socket | null = null;
+let socketToken: string | null = null;
 
 export function getSocket(accessToken: string): Socket {
-  // If a socket already exists and is connected, reuse it
-  if (socket && socket.connected) {
+  // Reuse a socket that is already connecting or connected for this session.
+  if (socket && socketToken === accessToken) {
     return socket;
   }
 
-  // If there's a disconnected socket, clean it up first
+  // A socket authenticated as another session must never be reused.
   if (socket) {
     socket.disconnect();
   }
@@ -29,6 +30,7 @@ export function getSocket(accessToken: string): Socket {
     reconnectionDelay: 1000,
     reconnectionAttempts: 5,
   });
+  socketToken = accessToken;
 
   return socket;
 }
@@ -37,5 +39,6 @@ export function disconnectSocket() {
   if (socket) {
     socket.disconnect();
     socket = null;
+    socketToken = null;
   }
 }
