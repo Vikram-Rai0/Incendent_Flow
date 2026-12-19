@@ -5,10 +5,10 @@
 "use client";
 
 import { useSyncExternalStore, type KeyboardEvent } from "react";
-import { Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
+import { Moon, Sun, type LucideIcon } from "lucide-react";
 import {
-  getPreference,
-  getServerPreference,
+  getResolvedTheme,
+  getServerResolvedTheme,
   setPreference,
   subscribe,
   type ThemePreference,
@@ -16,14 +16,13 @@ import {
 
 export { THEME_KEY } from "@/lib/theme";
 
-const OPTIONS: { value: ThemePreference; label: string; icon: LucideIcon }[] = [
+const OPTIONS: { value: Exclude<ThemePreference, "system">; label: string; icon: LucideIcon }[] = [
   { value: "light", label: "Light", icon: Sun },
-  { value: "system", label: "System", icon: Monitor },
   { value: "dark", label: "Dark", icon: Moon },
 ];
 
 export function ThemeToggle({ className = "" }: { className?: string }) {
-  const pref = useSyncExternalStore(subscribe, getPreference, getServerPreference);
+  const pref = useSyncExternalStore(subscribe, getResolvedTheme, getServerResolvedTheme);
 
   // Radio-group keys: arrows move the selection and the focus together
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
