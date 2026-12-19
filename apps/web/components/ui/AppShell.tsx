@@ -8,6 +8,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { Sidebar, MobileNav } from "@/components/ui/Sidebar";
+import { Navbar } from "@/components/ui/Navbar";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuth();
@@ -35,6 +36,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </a>
       <Sidebar />
       <div className="min-w-0">
+        <Navbar />
         <MobileNav />
         {/* tabIndex lets the skip link move focus here; the outline is not needed on a non-interactive region */}
         <main

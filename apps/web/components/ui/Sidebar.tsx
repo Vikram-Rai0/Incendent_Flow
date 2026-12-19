@@ -8,7 +8,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CircleAlert, LayoutDashboard, LogOut, Plus } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import { ThemeToggle } from "@/components/ui/Themetoggle";
 import { Avatar, Logo } from "@/components/ui/kit";
 
 const NAV = [
@@ -62,10 +61,6 @@ export function Sidebar() {
       </nav>
 
       <div className="space-y-3 border-t border-border p-3">
-        <div className="flex items-center justify-between px-1">
-          <span className="label-xs">Theme</span>
-          <ThemeToggle />
-        </div>
         {user && (
           <div className="flex items-center gap-2.5 rounded-md px-1 py-1">
             <Avatar name={user.name} online />
@@ -95,15 +90,10 @@ export function MobileNav() {
   const { user, logout } = useAuth();
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-background lg:hidden">
+    <header className="sticky top-14 z-20 border-b border-border bg-background lg:hidden">
       <div className="flex h-14 items-center gap-2 px-4">
         <Link href="/dashboard" aria-label="IncidentFlow home" className="mr-auto">
           <Logo />
-        </Link>
-        <ThemeToggle />
-        <Link href="/incidents/new" className="btn btn-primary btn-sm" aria-label="Declare incident">
-          <Plus className="h-4 w-4" aria-hidden />
-          <span className="hidden sm:inline">Declare</span>
         </Link>
         {user && (
           <button
