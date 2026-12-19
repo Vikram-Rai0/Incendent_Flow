@@ -5,7 +5,7 @@
 import { IncidentStatus, Severity } from "@prisma/client";
 import { prisma } from "../../db/prisma";
 import { isValidTransition, getAllowedTransitions } from "./incident.statemachine";
-import { broadcastToIncident } from "../../realtime/broadcaster";
+import { broadcastNotificationToIncident, broadcastToIncident } from "../../realtime/broadcaster";
 import { recordTimelineEvent } from "./timeline.service";
 import { loadActors, toActor, withActor } from "./actors";
 
@@ -138,6 +138,7 @@ export async function transitionIncident(
 
   const eventWithActor = await withActor(saved.event, incident.commanderId);
   broadcastToIncident(incidentId, "timeline:created", { event: eventWithActor });
+  await broadcastNotificationToIncident(incidentId, eventWithActor);
   broadcastToIncident(incidentId, "incident:status_changed", {
     incidentId,
     status: toStatus,
@@ -183,6 +184,8 @@ export async function addComment(incidentId: string, userId: string, body: strin
     data: { incidentId, userId, body },
   });
 
+  await recordTimelineEvent(incidentId, "comment.created", userId);
+
   const actors = await loadActors([userId]);
   broadcastToIncident(incidentId, "comment:created", {
     comment: { ...comment, author: toActor(actors, userId, incident.commanderId) },
@@ -220,6 +223,10 @@ export async function listIncidents(userId: string, role: string) {
     where: role === "ADMIN" ? {} : { responders: { some: { userId } } },
     orderBy: { createdAt: "desc" },
     include: {
+      timelineEvents: {
+        orderBy: { createdAt: "desc" },
+        take: 10,
+      },
       responders: {
         include: { user: { select: { id: true, name: true, email: true } } },
       },
