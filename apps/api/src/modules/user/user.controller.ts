@@ -35,6 +35,15 @@ const adminProfileSchema = z.object({
   email: z.string().trim().email().max(254),
 }).strict();
 
+const adminUserListQuerySchema = z.object({
+  search: z.string().trim().max(200).optional(),
+  role: z.enum(["ADMIN", "RESPONDER"]).optional(),
+  status: z.enum(["active", "disabled"]).optional(),
+  sort: z.enum(["name", "createdAt", "role", "status"]).default("name"),
+  direction: z.enum(["asc", "desc"]).default("asc"),
+  page: z.coerce.number().int().min(1).max(1_000_000).default(1),
+}).strict();
+
 function hasUserChange(value: z.infer<typeof updateUserSchema>) {
   return value.name !== undefined ||
     value.email !== undefined ||
@@ -42,9 +51,13 @@ function hasUserChange(value: z.infer<typeof updateUserSchema>) {
     value.active !== undefined;
 }
 
-export async function listUsersHandler(_req: Request, res: Response) {
-  const users = await getAllUsers();
-  return res.status(200).json({ users });
+export async function listUsersHandler(req: Request, res: Response) {
+  const parsed = adminUserListQuerySchema.safeParse(req.query);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Invalid query", details: parsed.error.flatten() });
+  }
+  const result = await getAllUsers(parsed.data);
+  return res.status(200).json(result);
 }
 
 export async function updateUserHandler(req: Request, res: Response) {
