@@ -1,6 +1,14 @@
 import { Request, Response } from "express";
-import { forgotPasswordSchema, loginSchema, registerAdminSchema, registerSchema, resetPasswordSchema } from "./auth.schemas";
 import {
+  changeAdminPasswordSchema,
+  forgotPasswordSchema,
+  loginSchema,
+  registerAdminSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from "./auth.schemas";
+import {
+  changeAdminPassword,
   loginUser,
   logoutUser,
   refreshAccessToken,
@@ -34,8 +42,7 @@ export async function registerHandler(req: Request, res: Response) {
   return res.status(201).json({ user: safeUser });
 }
 
-//  login
-export async function loginHandler(req: Request, res: Response) {
+async function handleLogin(req: Request, res: Response, requiredRole?: "ADMIN") {
   const parsed = loginSchema.safeParse(req.body);
 
   if (!parsed.success) {
@@ -45,19 +52,14 @@ export async function loginHandler(req: Request, res: Response) {
   }
 
   const { email, password } = parsed.data;
-  const result = await loginUser(email, password);
+  const result = await loginUser(email, password, requiredRole);
 
   if (result.outcome === "invalid") {
     return res.status(401).json({ error: "Invalid email or password" });
   }
 
   // Refresh token goes in an httpOnly cookie - never accessible to JS, never in the JSON body
-  res.cookie("refreshToken", result.refreshToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-  });
+  setRefreshCookie(res, result.refreshToken);
 
   const { passwordHash, ...safeUser } = result.user;
   return res
@@ -65,6 +67,22 @@ export async function loginHandler(req: Request, res: Response) {
     .json({ accessToken: result.accessToken, user: safeUser });
 }
 
+export function loginHandler(req: Request, res: Response) {
+  return handleLogin(req, res);
+}
+
+export function adminLoginHandler(req: Request, res: Response) {
+  return handleLogin(req, res, "ADMIN");
+}
+
+function setRefreshCookie(res: Response, refreshToken: string) {
+  res.cookie("refreshToken", refreshToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  });
+}
 
 
 
@@ -131,6 +149,31 @@ export async function resetPasswordHandler(req: Request, res: Response) {
   }
 
   return res.status(200).json({ message: "Password updated. Sign in with the new password." });
+}
+
+export async function changeAdminPasswordHandler(req: Request, res: Response) {
+  const parsed = changeAdminPasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Invalid input", details: parsed.error.flatten() });
+  }
+
+  const result = await changeAdminPassword(
+    req.user!.id,
+    parsed.data.currentPassword,
+    parsed.data.newPassword,
+  );
+  if (result.outcome === "not_admin") {
+    return res.status(403).json({ error: "Admin access required" });
+  }
+  if (result.outcome === "invalid_current_password") {
+    return res.status(403).json({ error: "Current password is incorrect" });
+  }
+  if (result.outcome === "conflict") {
+    return res.status(409).json({ error: "The account changed at the same time. Refresh and retry." });
+  }
+
+  setRefreshCookie(res, result.refreshToken);
+  return res.status(200).json({ accessToken: result.accessToken, user: result.user });
 }
 
 export async function registerAdminHandler(req: Request, res: Response) {

@@ -5,6 +5,7 @@ import { prisma } from "../../db/prisma";
 import { signAccessToken, signRefreshToken } from "./tokens";
 import { verifyRefreshToken } from "./tokens";
 import { sendPasswordResetEmail } from "./mailer";
+import { disconnectUserSockets } from "../../realtime/broadcaster";
 
 const SALT_ROUNDS = 12;
 const RESET_TTL_MS = 30 * 60 * 1000;
@@ -126,7 +127,7 @@ export async function resetPassword(rawToken: string, password: string) {
 }
 
 
-export async function loginUser(email: string, password: string) {
+export async function loginUser(email: string, password: string, requiredRole?: "ADMIN") {
   const user = await prisma.user.findUnique({ where: { email } });
 
   if (!user) {
@@ -134,7 +135,7 @@ export async function loginUser(email: string, password: string) {
   }
 
   const passwordMatches = await bcrypt.compare(password, user.passwordHash);
-  if (!passwordMatches) {
+  if (!passwordMatches || user.disabledAt || (requiredRole && user.role !== requiredRole)) {
     return { outcome: "invalid" as const };
   }
 
@@ -186,7 +187,7 @@ export async function refreshAccessToken(refreshToken: string) {
 
     const user = await prisma.user.findUnique({ where: { id: payload.userId } });
 
-    if (!user || user.tokenVersion !== payload.tokenVersion) {
+    if (!user || user.disabledAt || user.tokenVersion !== payload.tokenVersion) {
       return { outcome: "invalid" as const };
     }
 
@@ -208,4 +209,77 @@ export async function logoutUser(userId: string) {
     where: { id: userId },
     data: { tokenVersion: { increment: 1 } },
   });
+}
+
+export async function verifyAdminPassword(adminId: string, password: string) {
+  const admin = await prisma.user.findUnique({
+    where: { id: adminId },
+    select: { passwordHash: true, role: true, disabledAt: true },
+  });
+  if (!admin || admin.role !== "ADMIN" || admin.disabledAt) {
+    return { outcome: "not_admin" as const };
+  }
+
+  const matches = await bcrypt.compare(password, admin.passwordHash);
+  return matches
+    ? { outcome: "verified" as const }
+    : { outcome: "invalid_password" as const };
+}
+
+export async function changeAdminPassword(
+  adminId: string,
+  currentPassword: string,
+  newPassword: string,
+) {
+  const admin = await prisma.user.findUnique({ where: { id: adminId } });
+  if (!admin || admin.role !== "ADMIN" || admin.disabledAt) {
+    return { outcome: "not_admin" as const };
+  }
+
+  if (!(await bcrypt.compare(currentPassword, admin.passwordHash))) {
+    return { outcome: "invalid_current_password" as const };
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+  const changed = await prisma.user.updateMany({
+    where: {
+      id: adminId,
+      role: "ADMIN",
+      disabledAt: null,
+      tokenVersion: admin.tokenVersion,
+    },
+    data: {
+      passwordHash,
+      tokenVersion: { increment: 1 },
+    },
+  });
+  if (changed.count !== 1) return { outcome: "conflict" as const };
+
+  const updatedAdmin = await prisma.user.findUnique({ where: { id: adminId } });
+  if (!updatedAdmin || updatedAdmin.role !== "ADMIN" || updatedAdmin.disabledAt) {
+    return { outcome: "conflict" as const };
+  }
+
+  const accessToken = signAccessToken({
+    userId: updatedAdmin.id,
+    role: updatedAdmin.role,
+    tokenVersion: updatedAdmin.tokenVersion,
+  });
+  const refreshToken = signRefreshToken({
+    userId: updatedAdmin.id,
+    tokenVersion: updatedAdmin.tokenVersion,
+  });
+  await disconnectUserSockets(adminId);
+
+  return {
+    outcome: "updated" as const,
+    accessToken,
+    refreshToken,
+    user: {
+      id: updatedAdmin.id,
+      email: updatedAdmin.email,
+      name: updatedAdmin.name,
+      role: updatedAdmin.role,
+    },
+  };
 }

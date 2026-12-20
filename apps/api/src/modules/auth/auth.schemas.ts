@@ -20,6 +20,14 @@ export const resetPasswordSchema = z.object({
     password: z.string().min(8, "Password must be at least 8 characters long").max(200),
 });
 
+export const changeAdminPasswordSchema = z.object({
+    currentPassword: z.string().min(1).max(200),
+    newPassword: z.string().min(8, "Password must be at least 8 characters long").max(200),
+}).strict().refine((value) => value.currentPassword !== value.newPassword, {
+    message: "New password must be different from the current password",
+    path: ["newPassword"],
+});
+
 export const registerAdminSchema = registerSchema.extend({
     inviteCode: z.string().min(1).max(200),
 });

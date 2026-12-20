@@ -6,7 +6,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CircleAlert, LayoutDashboard, LogOut, Plus } from "lucide-react";
+import { CircleAlert, LayoutDashboard, LogOut, Plus, Settings, Users } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { Avatar, Logo } from "@/components/ui/kit";
 
@@ -20,14 +20,30 @@ const NAV = [
   },
 ];
 
+const ADMIN_NAV = [
+  {
+    href: "/admin/users",
+    label: "Users",
+    icon: Users,
+    match: (p: string) => p === "/admin/users",
+  },
+  {
+    href: "/admin/settings",
+    label: "Settings",
+    icon: Settings,
+    match: (p: string) => p === "/admin/settings",
+  },
+];
+
 export function Sidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
+  const nav = user?.role === "ADMIN" ? [...NAV, ...ADMIN_NAV] : NAV;
 
   return (
-    <aside className="sticky top-0 hidden h-screen flex-col border-r border-border bg-sidebar lg:flex">
+    <aside className="fixed inset-y-0 left-0 z-30 hidden h-dvh w-[15rem] flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar lg:flex">
       <div className="px-4 pb-4 pt-5">
-        <Link href="/dashboard" aria-label="IncidentFlow home">
+        <Link href="/dashboard" aria-label="IncidentFlow home" className="[&>span>span:last-child]:text-sidebar-foreground">
           <Logo />
         </Link>
       </div>
@@ -39,18 +55,18 @@ export function Sidebar() {
         </Link>
       </div>
 
-      <nav aria-label="Main" className="mt-5 flex-1 space-y-0.5 px-3">
-        {NAV.map(({ href, label, icon: Icon, match }) => {
+      <nav aria-label="Main" className="mt-5 flex-1 space-y-1 px-3">
+        {nav.map(({ href, label, icon: Icon, match }) => {
           const active = match(pathname);
           return (
             <Link
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
-              className={`relative flex h-9 items-center gap-2.5 rounded-md px-3 text-sm font-medium transition-colors ${
+              className={`relative flex min-h-11 items-center gap-2.5 rounded-md px-3 text-sm font-medium transition-colors ${
                 active
-                  ? "bg-accent text-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
-                  : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                  ? "sidebar-nav-active"
+                  : "text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground"
               }`}
             >
               <Icon className="h-4 w-4 shrink-0" aria-hidden />
@@ -60,20 +76,20 @@ export function Sidebar() {
         })}
       </nav>
 
-      <div className="space-y-3 border-t border-border p-3">
+      <div className="space-y-3 border-t border-sidebar-border p-3">
         {user && (
           <div className="flex items-center gap-2.5 rounded-md px-1 py-1">
             <Avatar name={user.name} online />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-foreground">{user.name}</p>
-              <p className="truncate text-xs capitalize text-muted-foreground">{user.role.toLowerCase()}</p>
+              <p className="truncate text-sm font-medium text-sidebar-foreground">{user.name}</p>
+              <p className="truncate text-xs capitalize text-sidebar-muted">{user.role.toLowerCase()}</p>
             </div>
             <button
               type="button"
               onClick={() => logout()}
               aria-label="Sign out"
               title="Sign out"
-              className="btn btn-ghost btn-sm w-8 px-0"
+              className="btn btn-ghost btn-sm btn-icon text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground"
             >
               <LogOut className="h-4 w-4" aria-hidden />
             </button>
@@ -88,11 +104,12 @@ export function Sidebar() {
 export function MobileNav() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
+  const nav = user?.role === "ADMIN" ? [...NAV, ...ADMIN_NAV] : NAV;
 
   return (
-    <header className="sticky top-14 z-20 border-b border-border bg-background lg:hidden">
+    <header className="sticky top-14 z-20 border-b border-sidebar-border bg-sidebar text-sidebar-foreground lg:hidden">
       <div className="flex h-14 items-center gap-2 px-4">
-        <Link href="/dashboard" aria-label="IncidentFlow home" className="mr-auto">
+        <Link href="/dashboard" aria-label="IncidentFlow home" className="mr-auto [&>span>span:last-child]:text-sidebar-foreground">
           <Logo />
         </Link>
         {user && (
@@ -101,22 +118,22 @@ export function MobileNav() {
             onClick={() => logout()}
             aria-label="Sign out"
             title="Sign out"
-            className="btn btn-ghost btn-sm w-8 px-0"
+            className="btn btn-ghost btn-sm btn-icon text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground"
           >
             <LogOut className="h-4 w-4" aria-hidden />
           </button>
         )}
       </div>
       <nav aria-label="Main" className="flex gap-1 px-3 pb-2">
-        {NAV.map(({ href, label, match }) => {
+        {nav.map(({ href, label, match }) => {
           const active = match(pathname);
           return (
             <Link
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                active ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"
+              className={`flex min-h-11 items-center rounded-md px-3 text-sm font-medium transition-colors ${
+                active ? "sidebar-nav-active" : "text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground"
               }`}
             >
               {label}

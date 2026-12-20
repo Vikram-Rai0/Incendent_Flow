@@ -5,9 +5,26 @@ import cookieParser from "cookie-parser";
 import { createServer } from "http";
 import { Server } from "socket.io";
 
-import { requireAuth, } from "./middleware/auth.middleware";
-import { adminRegisterLimiter, forgotPasswordEmailLimiter, forgotPasswordIpLimiter, loginLimiter, resetPasswordLimiter } from "./middleware/rateLimit";
-import { registerHandler, loginHandler, refreshHandler, logoutHandler, forgotPasswordHandler, resetPasswordHandler, registerAdminHandler } from "./modules/auth/auth.controller";
+import { requireAuth, requireAdmin } from "./middleware/auth.middleware";
+import {
+  adminReauthLimiter,
+  adminRegisterLimiter,
+  forgotPasswordEmailLimiter,
+  forgotPasswordIpLimiter,
+  loginLimiter,
+  resetPasswordLimiter,
+} from "./middleware/rateLimit";
+import {
+  changeAdminPasswordHandler,
+  registerHandler,
+  loginHandler,
+  adminLoginHandler,
+  refreshHandler,
+  logoutHandler,
+  forgotPasswordHandler,
+  resetPasswordHandler,
+  registerAdminHandler,
+} from "./modules/auth/auth.controller";
 import { claimTaskHandler,completeTaskHandler } from "./modules/tasks/tasks.controller";
 import { requireIncidentAccess,requireTaskAccess } from "./middleware/access.middleware";
 import {
@@ -23,6 +40,14 @@ import {
 import { registerSocketHandlers } from "./realtime/socket.handlers";
 import { initBroadcaster } from "./realtime/broadcaster";
 import { getSummaryHandler } from "./modules/incidents/incidents.controller";
+import {
+  assignUserToIncidentHandler,
+  deleteUserHandler,
+  listUsersHandler,
+  removeUserFromIncidentHandler,
+  updateAdminProfileHandler,
+  updateUserHandler,
+} from "./modules/user/user.controller";
 
 
 const clientOrigin = process.env.CLIENT_ORIGIN;
@@ -60,9 +85,17 @@ app.post("/auth/register-admin", adminRegisterLimiter, registerAdminHandler);
 app.post("/auth/forgot-password", forgotPasswordIpLimiter, forgotPasswordEmailLimiter, forgotPasswordHandler);
 app.post("/auth/reset-password", resetPasswordLimiter, resetPasswordHandler);
 app.post("/auth/login", loginLimiter, loginHandler);
+app.post("/auth/admin/login", loginLimiter, adminLoginHandler);
 app.post("/auth/refresh", refreshHandler);
 app.post("/auth/logout", requireAuth, logoutHandler);
 
+app.get("/admin/users", requireAuth, requireAdmin, listUsersHandler);
+app.patch("/admin/users/:userId", requireAuth, requireAdmin, adminReauthLimiter, updateUserHandler);
+app.delete("/admin/users/:userId", requireAuth, requireAdmin, adminReauthLimiter, deleteUserHandler);
+app.post("/admin/users/:userId/incidents", requireAuth, requireAdmin, assignUserToIncidentHandler);
+app.delete("/admin/users/:userId/incidents/:incidentId", requireAuth, requireAdmin, removeUserFromIncidentHandler);
+app.patch("/admin/settings/profile", requireAuth, requireAdmin, updateAdminProfileHandler);
+app.patch("/admin/settings/password", requireAuth, requireAdmin, adminReauthLimiter, changeAdminPasswordHandler);
 
 app.get("/incidents", requireAuth, listIncidentsHandler);
 app.post("/incidents", requireAuth, createIncidentHandler);

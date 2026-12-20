@@ -141,6 +141,67 @@ export const incidentsApi = {
         }),
 };
 
+export interface AdminUser {
+    id: string;
+    email: string;
+    name: string;
+    role: User["role"];
+    disabledAt: string | null;
+    createdAt: string;
+    incidentResponders: {
+        joinedAt: string;
+        incident: Pick<Incident, "id" | "title" | "severity" | "status">;
+    }[];
+}
+
+export const adminUsersApi = {
+    list: () =>
+        request<{ users: AdminUser[] }>("/admin/users"),
+
+    update: (
+        id: string,
+        changes: { name?: string; email?: string; role?: User["role"]; active?: boolean; password?: string },
+    ) =>
+        request<{ user: Pick<AdminUser, "id" | "email" | "name" | "role" | "disabledAt"> }>(`/admin/users/${id}`, {
+            method: "PATCH",
+            body: JSON.stringify(changes),
+        }),
+
+    delete: (id: string, password: string) =>
+        request<{ message: string }>(`/admin/users/${id}`, {
+            method: "DELETE",
+            body: JSON.stringify({ password }),
+        }),
+
+    assignIncident: (userId: string, incidentId: string) =>
+        request<{ message: string }>(`/admin/users/${userId}/incidents`, {
+            method: "POST",
+            body: JSON.stringify({ incidentId }),
+        }),
+
+    removeFromIncident: (userId: string, incidentId: string) =>
+        request<{ message: string }>(`/admin/users/${userId}/incidents/${incidentId}`, {
+            method: "DELETE",
+        }),
+};
+
+export const adminSettingsApi = {
+    updateProfile: (name: string, email: string) =>
+        request<{ user: Pick<User, "id" | "email" | "name" | "role"> }>("/admin/settings/profile", {
+            method: "PATCH",
+            body: JSON.stringify({ name, email }),
+        }),
+
+    changePassword: (currentPassword: string, newPassword: string) =>
+        request<{ accessToken: string; user: Pick<User, "id" | "email" | "name" | "role"> }>(
+            "/admin/settings/password",
+            {
+                method: "PATCH",
+                body: JSON.stringify({ currentPassword, newPassword }),
+            },
+        ),
+};
+
 // ─── Tasks API calls ───────────────────────────────────────────
 export const tasksApi = {
     claim: async (taskId: string): Promise<ClaimResult> => {
@@ -201,7 +262,7 @@ export interface IncidentSummary {
     timeToAcknowledgeMs: number | null;
     commander: string | null;
     resolution: string | null;
-    phases: { status: string; durationMs: number }[];
+    phases: { status: IncidentStatus; durationMs: number }[];
     counts: { tasks: number; tasksCompleted: number; decisions: number; comments: number };
     people: {
         userId: string;

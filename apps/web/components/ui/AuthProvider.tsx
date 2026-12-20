@@ -8,7 +8,9 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 
 function waitsForSession(pathname: string) {
-  return pathname.startsWith("/dashboard") || pathname.startsWith("/incidents");
+  return pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/incidents") ||
+    pathname.startsWith("/admin");
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -42,8 +44,11 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
 function SessionLoading() {
   return (
-    <div role="status" aria-live="polite" className="flex min-h-screen items-center justify-center bg-background">
-      <p className="text-sm text-muted-foreground">Restoring your session...</p>
+    <div role="status" aria-live="polite" className="flex min-h-screen items-center justify-center bg-background px-6">
+      <p className="animate-enter flex items-center gap-3 rounded-xl border border-border bg-surface px-5 py-4 text-sm font-medium text-foreground shadow-soft">
+        <span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-primary/25 border-t-primary" />
+        Restoring your session...
+      </p>
     </div>
   );
 }

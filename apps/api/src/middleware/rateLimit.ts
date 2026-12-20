@@ -1,4 +1,5 @@
 import { createHash } from "crypto";
+import type { Request } from "express";
 import rateLimit from "express-rate-limit";
 
 const message = { error: "Too many attempts. Try again later." };
@@ -33,3 +34,18 @@ export const resetPasswordLimiter = limiter(15 * 60 * 1000, 10);
 export const loginLimiter = limiter(15 * 60 * 1000, 10);
 
 export const adminRegisterLimiter = limiter(15 * 60 * 1000, 5);
+
+const adminReauthLimitOptions = {
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many verification attempts. Try again later." },
+  skipSuccessfulRequests: true,
+  skip: (req: Request) =>
+    req.method === "PATCH" &&
+    req.path.startsWith("/admin/users/") &&
+    req.body?.active !== false,
+};
+
+export const adminReauthLimiter = rateLimit(adminReauthLimitOptions);

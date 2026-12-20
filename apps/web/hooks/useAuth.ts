@@ -73,6 +73,7 @@ export function useAuth() {
     user,
     accessToken,
     isAuthenticated,
+    setAuth,
     login,
     register,
     registerAdmin,

@@ -14,7 +14,7 @@ Base URL (local): `http://localhost:<PORT>` (the code default is 4000). All bodi
 |---|---|
 | 400 | Invalid or missing input |
 | 401 | Missing, invalid or expired token; or the session was revoked |
-| 403 | Authenticated but not allowed on this incident |
+| 403 | Authenticated but not allowed on this incident or not an admin |
 | 404 | Incident, task or user not found |
 | 409 | Conflict: lost a race, an illegal status change, or an email already registered |
 | 429 | Too many attempts on login, password reset or admin registration |
@@ -32,6 +32,7 @@ Errors from the auth middleware: `Missing or invalid Authorization header`, `Inv
 | POST | `/auth/forgot-password` | none | Email a single-use reset link |
 | POST | `/auth/reset-password` | none | Set a new password and revoke sessions |
 | POST | `/auth/login` | none | Log in |
+| POST | `/auth/admin/login` | none | Log in as an admin |
 | POST | `/auth/refresh` | refresh cookie | New access token |
 | POST | `/auth/logout` | bearer | Revoke all tokens for the user |
 | GET | `/incidents` | bearer | List incidents the user can open |
@@ -45,6 +46,13 @@ Errors from the auth middleware: `Missing or invalid Authorization header`, `Inv
 | POST | `/incidents/:incidentId/tasks` | bearer, member | Create a task |
 | POST | `/tasks/:taskId/claim` | bearer, member | Claim a task |
 | POST | `/tasks/:taskId/complete` | bearer, member | Complete your task |
+| GET | `/admin/users` | bearer, admin | List users, roles, status, and active incident assignments |
+| PATCH | `/admin/users/:userId` | bearer, admin | Edit a user's name/email/role or enable/disable the account |
+| DELETE | `/admin/users/:userId` | bearer, admin | Delete an account and its incident assignments (requires password confirmation) |
+| POST | `/admin/users/:userId/incidents` | bearer, admin | Assign a user to an incident |
+| DELETE | `/admin/users/:userId/incidents/:incidentId` | bearer, admin | Remove a user from an incident |
+| PATCH | `/admin/settings/profile` | bearer, admin | Update the logged-in admin's name and email |
+| PATCH | `/admin/settings/password` | bearer, admin | Change the logged-in admin's password |
 
 ---
 
@@ -101,11 +109,43 @@ Body: `{ "email": "...", "password": "..." }`
 Limited to 10 attempts per 15 minutes per IP.
 Errors: **400** invalid input, **401** `Invalid email or password` (same message whether the email or the password is wrong), **429** too many attempts.
 
+### POST /auth/admin/login
+Body: `{ "email": "...", "password": "..." }`
+
+Authenticates only accounts with the `ADMIN` role. On success, returns the same token response and sets the same httpOnly refresh cookie as `/auth/login`.
+Invalid credentials and non-admin accounts both receive **401** `Invalid email or password`. Invalid input returns **400**; the endpoint shares the login rate limit of 10 attempts per 15 minutes per IP.
+
 ### POST /auth/refresh
 No body. Requires the `refreshToken` cookie.
 
 **200** `{ "accessToken": "<jwt>", "user": { ... } }`
 Errors: **401** `No refresh token` or `Invalid or expired refresh token` (including a revoked session).
+
+## Admin user management
+
+All `/admin/*` routes require an active admin account. User listings omit credentials and include each user's current incident assignments. Role changes, disabling an account, and deletion revoke that user's access tokens and disconnect their live sockets. Admins cannot disable, delete, or demote themselves, and the last active admin cannot be disabled, deleted, or demoted.
+
+`PATCH /admin/users/:userId` accepts any non-empty subset of:
+
+```json
+{ "name": "Alex", "email": "alex@example.com", "role": "RESPONDER", "active": true }
+```
+
+Disabling an account requires the logged-in admin's password in the same request:
+
+```json
+{ "active": false, "password": "<admin-password>" }
+```
+
+`active: true` re-enables an account and does not require a password. Incident assignments are retained while an account is disabled, so access returns when it is re-enabled. Any tasks it had claimed are released. Failed password confirmations across disable, delete, and password-change requests share a limit of 5 attempts per 15 minutes per IP; successful attempts do not count. A wrong admin password returns **403** and is never logged.
+
+`DELETE /admin/users/:userId` requires `{ "password": "<admin-password>" }` in its JSON body. It permanently removes the account and responder memberships, releases its claimed tasks, and clears commander references. The existing foreign-key policy sets timeline-event actor references to `null`; other historical activity uses denormalized actor IDs and is left intact. The delete also writes responder-removal timeline events attributed to the logged-in admin. This preserves historical incident activity rather than deleting or rewriting it. An account cannot be deleted while it is the only responder on any incident; an incident must always retain at least one responder, so removing its final assignment returns **409**.
+
+To assign a user, `POST /admin/users/:userId/incidents` accepts `{ "incidentId": "<uuid>" }`. The matching `DELETE` route removes that assignment. Removing a membership revokes access to that incident and removes the user from its live room.
+
+`PATCH /admin/settings/profile` accepts `{ "name": "Alex", "email": "alex@example.com" }` and returns the updated safe user object. A duplicate email returns **409**.
+
+`PATCH /admin/settings/password` accepts `{ "currentPassword": "...", "newPassword": "..." }`. The new password must be at least 8 characters and differ from the current password. A successful response contains a new access token and safe user object, and rotates the refresh cookie; all other existing tokens are revoked. Wrong current password returns **403**.
 
 ### POST /auth/logout
 Bearer required. Increments the user's `tokenVersion` (all existing tokens stop working) and clears the cookie.
