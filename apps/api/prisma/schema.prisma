@@ -43,6 +43,7 @@ model User {
   role               Role                @default(RESPONDER)
   tokenVersion       Int                 @default(0)
   createdAt          DateTime            @default(now())
+  disabledAt         DateTime?
   timelineEvents     TimelineEvent[]
   incidentResponders IncidentResponder[]
   passwordResetTokens PasswordResetToken[]
@@ -70,6 +71,7 @@ model Incident {
   createdBy      String
   createdAt      DateTime            @default(now())
   resolvedAt     DateTime?
+  archivedAt     DateTime?
   resolutionNote String?
   tasks          Task[]
   responders     IncidentResponder[]
@@ -97,7 +99,7 @@ model IncidentResponder {
   incidentId String
   incident   Incident  @relation(fields: [incidentId], references: [id])
   userId     String
-  user       User      @relation(fields: [userId], references: [id])
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   joinedAt   DateTime  @default(now())
   leftAt     DateTime?
 
