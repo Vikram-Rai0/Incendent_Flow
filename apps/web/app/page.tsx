@@ -1,28 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
 import {
-  AUTHOR,
-  DOCS_URL,
+  CAPABILITIES,
   ENGINEERING,
   FACTS,
   FEATURES,
-  GITHUB_URL,
   NAV_LINKS,
   STEPS,
-  TECH,
 } from "@/components/landing/content";
 import { STATUS_LABELS, STATUS_ORDER } from "@/lib/statemachine";
-import { Logo, PANEL, SeverityChip } from "@/components/ui/kit";
+import { incidentStatusColorClass, Logo, PANEL, SeverityChip } from "@/components/ui/kit";
 import { ThemeToggle } from "@/components/ui/Themetoggle";
 
 export const metadata: Metadata = {
-  title: "IncidentFlow — one room for the incident",
+  title: "IncidentFlow — coordinated incident response",
   description:
-    "Responders share one room to investigate, claim tasks, record decisions and resolve. The server decides what is allowed, then every connected client sees the same result.",
+    "Coordinate responders, tasks, decisions, and incident updates in one shared workspace—from the first alert through resolution.",
   openGraph: {
     title: "IncidentFlow",
-    description: "One shared room. The server keeps the timeline honest.",
+    description: "One workspace for a clear, coordinated incident response.",
   },
 };
 
@@ -50,14 +46,14 @@ export default function LandingPage() {
 
 function Header() {
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 border-b border-hairline bg-background">
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4 sm:px-6">
         <Link href="/" aria-label="IncidentFlow home" className="shrink-0">
           <Logo />
         </Link>
         <nav aria-label="On this page" className="hidden items-center gap-5 md:flex">
           {NAV_LINKS.map((link) => (
-            <a key={link.href} href={link.href} className="text-sm text-muted-foreground hover:text-foreground">
+            <a key={link.href} href={link.href} className="flex min-h-11 items-center rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground">
               {link.label}
             </a>
           ))}
@@ -68,13 +64,13 @@ function Header() {
             Sign in
           </Link>
           <Link href="/register" className="btn btn-primary">
-            Open a room
+            Create workspace
           </Link>
         </div>
       </div>
       <nav aria-label="On this page" className="flex gap-4 overflow-x-auto border-t border-hairline px-4 py-2 md:hidden">
         {NAV_LINKS.map((link) => (
-          <a key={link.href} href={link.href} className="shrink-0 text-sm text-muted-foreground">
+          <a key={link.href} href={link.href} className="flex min-h-11 shrink-0 items-center text-sm text-muted-foreground">
             {link.label}
           </a>
         ))}
@@ -85,28 +81,24 @@ function Header() {
 
 function Hero() {
   return (
-    <section className="border-b border-border">
+    <section className="landing-hero">
       <div className="mx-auto grid max-w-6xl gap-12 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:items-end lg:gap-16 lg:py-24">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-primary">Incident coordination</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-primary">Incident response coordination</p>
           <h1 className="mt-4 max-w-[14ch] text-[2.6rem] font-semibold leading-[0.96] tracking-[-0.035em] sm:text-6xl">
-            One room. One timeline. No shared guesses.
+            Respond together. Keep every detail in context.
           </h1>
           <p className="mt-6 max-w-md text-base leading-relaxed text-muted-foreground sm:text-lg">
-            When production is failing, responders need the same picture: who claimed the work, which step is legal next,
-            and what was decided. IncidentFlow keeps that picture on the server and pushes it to everyone in the room.
+            Coordinate responders, tasks, decisions, and updates in one incident workspace. Everyone can follow the
+            current status and shared record from first response through resolution.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Link href="/register" className="btn btn-primary min-h-11 px-5">
-              Create an account
+              Create a workspace
             </Link>
             <Link href="/login" className="btn btn-secondary min-h-11 px-5">
               Sign in
             </Link>
-            <a href={GITHUB_URL} className="btn btn-ghost min-h-11 px-3">
-              Source
-              <ArrowUpRight className="h-4 w-4" aria-hidden />
-            </a>
           </div>
         </div>
         <RoomBoard />
@@ -118,13 +110,13 @@ function Hero() {
 function RoomBoard() {
   return (
     <figure className="m-0">
-      <div aria-hidden className={`${PANEL} spine spine-sev2 overflow-hidden`}>
+      <div aria-hidden className={`${PANEL} panel-interactive spine spine-sev2 overflow-hidden`}>
         <div className="flex items-center gap-3 border-b border-border bg-elevated/80 px-4 py-2.5">
           <span className="font-mono text-[11px] text-muted-foreground">INC-4f2a9c</span>
           <SeverityChip severity="SEV2" showName />
           <span className="ml-auto inline-flex items-center gap-1.5 font-mono text-[11px] text-ok">
             <span className="h-1.5 w-1.5 rounded-full bg-ok" />
-            LIVE
+            ACTIVE
           </span>
         </div>
 
@@ -138,11 +130,9 @@ function RoomBoard() {
                 <span
                   key={status}
                   className={`h-1.5 flex-1 rounded-[2px] ${
-                    status === "INVESTIGATING"
-                      ? "bg-primary"
-                      : STATUS_ORDER.indexOf(status) < STATUS_ORDER.indexOf("INVESTIGATING")
-                        ? "bg-foreground/70"
-                        : "bg-border"
+                    STATUS_ORDER.indexOf(status) <= STATUS_ORDER.indexOf("INVESTIGATING")
+                      ? `status-fill ${incidentStatusColorClass(status)}`
+                      : "bg-border"
                   }`}
                 />
               ))}
@@ -163,9 +153,9 @@ function RoomBoard() {
                 <p className="text-sm font-medium">Compare the 14:10 deploy</p>
                 <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">Unclaimed</p>
               </li>
-              <li className="bg-sev2/10 px-3 py-2.5">
-                <p className="text-sm font-medium text-sev2">Sam asked for the pool task</p>
-                <p className="mt-0.5 text-xs text-sev2">Already claimed by Alex. The room was updated.</p>
+              <li className="bg-accent px-3 py-2.5">
+                  <p className="text-sm font-medium text-foreground">Sam asked for the pool task</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">Already claimed by Alex. The room was updated.</p>
               </li>
             </ul>
 
@@ -178,7 +168,7 @@ function RoomBoard() {
           </div>
         </div>
       </div>
-      <figcaption className="mt-2.5 font-mono text-[11px] text-muted-foreground">Sample room. Not live data.</figcaption>
+      <figcaption className="mt-2.5 font-mono text-[11px] text-muted-foreground">Illustrative incident workspace</figcaption>
     </figure>
   );
 }
@@ -194,12 +184,12 @@ function Log({ time, text }: { time: string; text: string }) {
 
 function Room() {
   return (
-    <section id="room" aria-labelledby="room-title" className="scroll-mt-16 border-b border-border">
+    <section id="room" aria-labelledby="room-title" className="scroll-mt-16 bg-surface">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-[16rem_1fr] lg:gap-16">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">The room</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">The workspace</p>
           <h2 id="room-title" className="mt-3 text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
-            What responders actually share
+            Everything the response team needs, together
           </h2>
         </div>
         <dl>
@@ -221,15 +211,15 @@ function Room() {
 
 function Shift() {
   return (
-    <section id="shift" aria-labelledby="shift-title" className="scroll-mt-16 border-b border-border bg-elevated/40">
+    <section id="shift" aria-labelledby="shift-title" className="scroll-mt-16 bg-elevated">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-[1fr_1.15fr] lg:items-start">
         <div className="lg:sticky lg:top-24">
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">A shift</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">The response flow</p>
           <h2 id="shift-title" className="mt-3 max-w-[12ch] text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
-            From the first alert to a note someone else can read
+            A clear path from first alert to resolution
           </h2>
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted-foreground">
-            Open two accounts, join the same incident, and claim the same task. One of you will be told you were second.
+            Bring the right people together, make ownership visible, and keep decisions and updates connected to the incident.
           </p>
           <dl className="mt-8 max-w-sm divide-y divide-border border-y border-border">
             {FACTS.map((fact) => (
@@ -257,31 +247,30 @@ function Shift() {
 
 function Server() {
   return (
-    <section id="server" aria-labelledby="server-title" className="scroll-mt-16 border-b border-border">
+    <section id="server" aria-labelledby="server-title" className="scroll-mt-16 bg-sidebar text-sidebar-foreground">
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">The server</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-sidebar-muted">Operational controls</p>
             <h2 id="server-title" className="mt-3 max-w-xl text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
-              Rules live in the API, not in the buttons
+              Consistent response, with the right access
             </h2>
           </div>
-          <a href={DOCS_URL} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
-            Architecture notes
-            <ArrowUpRight className="h-4 w-4" aria-hidden />
-          </a>
+          <Link href="/register" className="btn btn-secondary min-h-11 px-5">
+            Create a workspace
+          </Link>
         </div>
 
-        <dl className="mt-10 grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2">
+        <dl className="mt-10 grid gap-3 sm:grid-cols-2">
           {ENGINEERING.map((item) => (
-            <div key={item.title} className="bg-surface px-5 py-5">
+            <div key={item.title} className="rounded-xl border border-sidebar-border bg-sidebar-accent px-5 py-5 shadow-soft">
               <dt className="font-medium">{item.title}</dt>
-              <dd className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{item.text}</dd>
+              <dd className="mt-1.5 text-sm leading-relaxed text-sidebar-muted">{item.text}</dd>
             </div>
           ))}
         </dl>
 
-        <p className="mt-6 font-mono text-xs leading-relaxed text-muted-foreground">{TECH.join("  ·  ")}</p>
+        <p className="mt-6 font-mono text-xs leading-relaxed text-sidebar-muted">{CAPABILITIES.join("  ·  ")}</p>
       </div>
     </section>
   );
@@ -292,15 +281,15 @@ function Close() {
     <section aria-labelledby="close-title" className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-16 sm:flex-row sm:items-end sm:justify-between sm:px-6 sm:py-20">
       <div>
         <h2 id="close-title" className="max-w-lg text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
-          Register, then open the same incident twice.
+          Keep your next response coordinated.
         </h2>
         <p className="mt-3 max-w-md text-sm text-muted-foreground">
-          A portfolio project by {AUTHOR}. The interesting part is the conflict: two claims, one owner.
+          Bring your responders, tasks, decisions, and incident history into one shared workspace.
         </p>
       </div>
       <div className="flex shrink-0 gap-3">
         <Link href="/register" className="btn btn-primary min-h-11 px-5">
-          Create an account
+          Create a workspace
         </Link>
         <Link href="/login" className="btn btn-secondary min-h-11 px-5">
           Sign in
@@ -312,14 +301,17 @@ function Close() {
 
 function Footer() {
   return (
-    <footer className="border-t border-border">
+    <footer className="border-t border-hairline bg-surface">
       <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p>IncidentFlow · {AUTHOR}</p>
+        <p>IncidentFlow · Incident response coordination</p>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-2">
-          <a href={GITHUB_URL} className="hover:text-foreground">GitHub</a>
-          <a href={DOCS_URL} className="hover:text-foreground">Architecture</a>
-          <Link href="/login" className="hover:text-foreground">Sign in</Link>
-          <Link href="/register" className="hover:text-foreground">Register</Link>
+          {NAV_LINKS.map((link) => (
+            <a key={link.href} href={link.href} className="inline-flex min-h-11 items-center hover:text-foreground">
+              {link.label}
+            </a>
+          ))}
+          <Link href="/login" className="inline-flex min-h-11 items-center hover:text-foreground">Sign in</Link>
+          <Link href="/register" className="inline-flex min-h-11 items-center hover:text-foreground">Create workspace</Link>
         </nav>
       </div>
     </footer>

@@ -22,7 +22,7 @@ import {
   SeverityChip,
   Skeleton,
   elapsedSince,
-  severityOf,
+  incidentSpine,
   shortId,
   timeAgo,
 } from "@/components/ui/kit";
@@ -39,13 +39,6 @@ const bySeverity = (a: Incident, b: Incident) =>
   a.severity.localeCompare(b.severity) || byNewest(a, b);
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-function greeting() {
-  const h = new Date().getHours();
-  if (h < 12) return "Good morning";
-  if (h < 18) return "Good afternoon";
-  return "Good evening";
-}
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -119,8 +112,6 @@ export default function DashboardPage() {
   const active = incidents.filter((i) => !isFinished(i)).sort(bySeverity);
   const resolved = incidents.filter(isFinished).sort(byNewest);
   const critical = active.filter((i) => i.severity === "SEV1");
-  const firstName = user?.name?.split(" ")[0];
-
   const resolutionTimes = resolved
     .filter((i) => i.resolvedAt)
     .map((i) => new Date(i.resolvedAt as string).getTime() - new Date(i.createdAt).getTime());
@@ -176,10 +167,7 @@ export default function DashboardPage() {
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="title-page text-foreground">
-            {greeting()}
-            {firstName ? `, ${firstName}` : ""}
-          </h1>
+          <h1 className="title-page text-foreground">{user?.name ?? "Incident overview"}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {active.length === 0
               ? "No active incidents."
@@ -222,7 +210,7 @@ export default function DashboardPage() {
               role="tablist"
               aria-label="Incident state"
               onKeyDown={onTabKeyDown}
-              className="flex gap-1 rounded-md border border-border bg-field p-0.5"
+              className="flex gap-1 rounded-lg border border-border bg-elevated p-1"
             >
               {(["active", "resolved"] as Tab[]).map((t) => (
                 <button
@@ -233,8 +221,8 @@ export default function DashboardPage() {
                   aria-controls="incident-list"
                   tabIndex={tab === t ? 0 : -1}
                   onClick={() => setTab(t)}
-                  className={`rounded-[3px] px-3 py-1 text-sm font-medium capitalize transition-colors pointer-coarse:py-2.5 ${
-                    tab === t ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
+                  className={`min-h-11 rounded-md px-3 text-sm font-medium capitalize transition-colors ${
+                    tab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-surface hover:text-foreground"
                   }`}
                 >
                   {t}
@@ -297,7 +285,7 @@ export default function DashboardPage() {
                     <li key={task.id}>
                       <Link
                         href={`/incidents/${incident.id}`}
-                        className={`${severityOf(incident.severity).spine} row-link block px-4 py-3`}
+                        className={`${incidentSpine(incident.severity, incident.status)} row-link block px-4 py-3`}
                       >
                         <p className="text-sm font-medium text-foreground">{task.title}</p>
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">
@@ -401,13 +389,12 @@ function Figure({ label, value, note, tone }: { label: string; value: string; no
 }
 
 function IncidentRow({ incident, now }: { incident: Incident; now: number }) {
-  const sev = severityOf(incident.severity);
   const finished = isFinished(incident);
   const endMs = finished && incident.resolvedAt ? new Date(incident.resolvedAt).getTime() : now;
 
   return (
     <li>
-      <Link href={`/incidents/${incident.id}`} className={`${sev.spine} row-link block px-4 py-3.5`}>
+      <Link href={`/incidents/${incident.id}`} className={`${incidentSpine(incident.severity, incident.status)} row-link block px-4 py-3.5`}>
         <div className="flex flex-wrap items-center gap-2">
           <SeverityChip severity={incident.severity} />
           <StatusPill status={incident.status} />
