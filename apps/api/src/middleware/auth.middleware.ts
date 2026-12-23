@@ -28,7 +28,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     // role change, etc).
     const user = await prisma.user.findUnique({ where: { id: payload.userId } });
 
-    if (!user || user.tokenVersion !== payload.tokenVersion) {
+    if (!user || user.disabledAt || user.tokenVersion !== payload.tokenVersion) {
       return res.status(401).json({ error: "Session no longer valid" });
     }
 
@@ -37,4 +37,11 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   } catch {
     return res.status(401).json({ error: "Invalid or expired token" });
   }
+}
+
+export function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  if (req.user?.role !== "ADMIN") {
+    return res.status(403).json({ error: "Admin access required" });
+  }
+  next();
 }

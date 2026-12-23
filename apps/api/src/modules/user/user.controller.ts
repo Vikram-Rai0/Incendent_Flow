@@ -39,7 +39,7 @@ const adminUserListQuerySchema = z.object({
   search: z.string().trim().max(200).optional(),
   role: z.enum(["ADMIN", "RESPONDER"]).optional(),
   status: z.enum(["active", "disabled"]).optional(),
-  sort: z.enum(["name", "createdAt", "role", "status"]).default("name"),
+  sort: z.enum(["name", "role", "status"]).default("name"),
   direction: z.enum(["asc", "desc"]).default("asc"),
   page: z.coerce.number().int().min(1).max(1_000_000).default(1),
 }).strict();
@@ -161,6 +161,9 @@ export async function assignUserToIncidentHandler(req: Request, res: Response) {
   const result = await assignUserToIncident(parsed.data.incidentId, req.user!.id, String(req.params.userId));
   if (result.outcome === "incident_not_found") {
     return res.status(404).json({ error: "Incident not found" });
+  }
+  if (result.outcome === "archived_incident") {
+    return res.status(409).json({ error: "Archived incidents cannot accept new responders" });
   }
   if (result.outcome === "user_not_found") {
     return res.status(404).json({ error: "Active user not found" });
