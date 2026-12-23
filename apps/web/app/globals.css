@@ -5,10 +5,8 @@
 /*
  * IncidentFlow design system
  * --------------------------------------------------------------
- * Identity: a calm control-room log. Mineral neutrals tinted toward
- * green-teal, one verdigris accent for action and "you", and a warm
- * red-to-slate scale that is reserved for SEVERITY only. Status is
- * shown as progress through the lifecycle, never as a rainbow.
+ * Identity: a calm operations console in navy, indigo, steel blue, sand,
+ * and white. Severity/status colors remain separate semantic signals.
  *
  * Every color lives here as a token, once for light (:root) and once
  * for dark (.dark). Components use the Tailwind names registered in
@@ -17,10 +15,10 @@
  */
 
 @theme inline {
-  --radius-sm: 3px;
-  --radius-md: 5px;
-  --radius-lg: 7px;
-  --radius-xl: 10px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -33,6 +31,7 @@
   --color-popover-foreground: var(--foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--foreground);
   --color-muted: var(--muted);
@@ -40,11 +39,16 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-hairline: var(--hairline);
   --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
 
   --color-sev1: var(--sev1);
   --color-sev2: var(--sev2);
@@ -53,6 +57,12 @@
   --color-ok: var(--ok);
 
   --shadow-pop: var(--shadow-pop);
+  --shadow-soft: var(--shadow-soft);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
 
   /* Font variables are provided by next/font in app/layout.tsx */
   --font-sans: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
@@ -60,7 +70,7 @@
   --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
-/* ---------- Light: pale sage paper, deep ink-green text ---------- */
+/* ---------- Light: white canvas, navy text ---------- */
 :root {
   color-scheme: light;
 
@@ -69,70 +79,117 @@
   --dur: 160ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
 
-  --background: oklch(0.962 0.006 160);
-  --foreground: oklch(0.21 0.02 190);
-  --surface: oklch(0.99 0.003 160);
-  --elevated: oklch(0.94 0.008 165);
-  --field: oklch(1 0 0);
-  --popover: oklch(0.995 0.002 160);
-  --sidebar: oklch(0.94 0.009 165);
+  --background: #FFFFFF;
+  --foreground: #111844;
+  --surface: #FFFFFF;
+  --elevated: #F8F4EE;
+  --field: #FFFFFF;
+  --popover: #FFFFFF;
+  --sidebar: #111844;
+  --sidebar-foreground: #D6DEEF;
+  --sidebar-muted: #9FB1D1;
+  --sidebar-accent: #1A2251;
+  --sidebar-border: rgba(214, 222, 239, 0.12);
 
-  --primary: oklch(0.47 0.085 195);
-  --primary-foreground: oklch(0.99 0.004 190);
-  --secondary: oklch(0.93 0.009 165);
-  --muted: oklch(0.93 0.009 165);
-  --muted-foreground: oklch(0.44 0.02 185);
-  --accent: oklch(0.915 0.012 170);
-  --destructive: oklch(0.5 0.2 27);
+  --primary: #4B5694;
+  --primary-foreground: #FFFFFF;
+  --primary-hover: #3F4A84;
+  --button-primary: var(--primary);
+  --button-primary-foreground: var(--primary-foreground);
+  --button-primary-hover: var(--primary-hover);
+  --button-primary-active: color-mix(in srgb, var(--primary) 88%, var(--foreground));
+  --secondary: #F8F4EE;
+  --muted: #F8F4EE;
+  --muted-foreground: #5B6786;
+  --accent: #F3EEE5;
+  --destructive: #B42318;
+  --destructive-foreground: #FFFFFF;
 
-  --border: oklch(0.21 0.02 190 / 15%);
-  --hairline: oklch(0.21 0.02 190 / 9%);
-  /* Control boundary: kept at >= 3:1 against --field (WCAG 1.4.11) */
-  --input: oklch(0.21 0.02 190 / 44%);
-  --ring: oklch(0.47 0.085 195);
+  --border: #E2E3E9;
+  --hairline: rgba(17, 24, 68, 0.08);
+  --input: #7288AE;
+  --ring: #7288AE;
 
-  /* Severity (the only warm colors in the product) */
-  --sev1: oklch(0.5 0.2 27);
-  --sev2: oklch(0.52 0.14 52);
-  --sev3: oklch(0.5 0.1 90);
-  --sev4: oklch(0.48 0.03 240);
-  /* Resolved, done, online */
-  --ok: oklch(0.47 0.12 150);
+  --sev1: #B42318;
+  --sev2: #B54708;
+  --sev3: #8A5A00;
+  --sev4: #4B5694;
+  --ok: #067647;
 
-  --shadow-pop: 0 12px 32px -12px oklch(0.21 0.02 190 / 30%), 0 0 0 1px oklch(0.21 0.02 190 / 10%);
+  --chart-1: #4B5694;
+  --chart-2: #7288AE;
+  --chart-3: #8A7652;
+  --chart-4: #067647;
+  --chart-5: #B42318;
+
+  --status-detected: var(--sev1);
+  --status-acknowledged: var(--sev2);
+  --status-investigating: var(--primary);
+  --status-identified: var(--chart-2);
+  --status-mitigating: var(--chart-3);
+  --status-resolved: var(--ok);
+  --status-closed: var(--muted-foreground);
+
+  --shadow-soft: 0 8px 24px -16px rgba(17, 24, 68, 0.28);
+  --shadow-pop: 0 12px 32px -12px rgba(17, 24, 68, 0.24), 0 0 0 1px rgba(17, 24, 68, 0.08);
 }
 
-/* ---------- Dark: deep teal-graphite, never pure black ---------- */
+/* ---------- Dark: deep navy ---------- */
 .dark {
   color-scheme: dark;
-  --background: oklch(0.185 0.011 195);
-  --foreground: oklch(0.94 0.008 160);
-  --surface: oklch(0.225 0.012 195);
-  --elevated: oklch(0.265 0.013 195);
-  --field: oklch(0.165 0.01 195);
-  --popover: oklch(0.255 0.013 195);
-  --sidebar: oklch(0.16 0.01 195);
+  --background: #0B1533;
+  --foreground: #F2F5FC;
+  --surface: #142448;
+  --elevated: #1B2F56;
+  --field: #0F1D3D;
+  --popover: #1B2F56;
+  --sidebar: #08132B;
+  --sidebar-foreground: #E7EDF8;
+  --sidebar-muted: #A6B6D1;
+  --sidebar-accent: #132342;
+  --sidebar-border: #3D4F72;
 
-  --primary: oklch(0.78 0.1 190);
-  --primary-foreground: oklch(0.2 0.03 195);
-  --secondary: oklch(0.27 0.013 195);
-  --muted: oklch(0.27 0.013 195);
-  --muted-foreground: oklch(0.72 0.015 185);
-  --accent: oklch(0.3 0.015 195);
-  --destructive: oklch(0.7 0.17 25);
+  --primary: #AFBFE0;
+  --primary-foreground: #0B1533;
+  --primary-hover: #C1CEE4;
+  --button-primary: #FCF1D0;
+  --button-primary-foreground: #0B1533;
+  --button-primary-hover: #F1E5C5;
+  --button-primary-active: #E8DCB8;
+  --secondary: #1B2F56;
+  --muted: #1B2F56;
+  --muted-foreground: #B6C5DE;
+  --accent: #263B61;
+  --destructive: #FF8A80;
+  --destructive-foreground: #0B1533;
 
-  --border: oklch(0.95 0.01 160 / 13%);
-  --hairline: oklch(0.95 0.01 160 / 8%);
-  --input: oklch(0.95 0.01 160 / 44%);
-  --ring: oklch(0.78 0.1 190);
+  --border: #63799E;
+  --hairline: rgba(182, 197, 222, 0.18);
+  --input: #8096BA;
+  --ring: #B6C5DE;
 
-  --sev1: oklch(0.7 0.17 25);
-  --sev2: oklch(0.76 0.14 62);
-  --sev3: oklch(0.83 0.12 98);
-  --sev4: oklch(0.75 0.03 240);
-  --ok: oklch(0.77 0.14 150);
+  --sev1: #FF8A80;
+  --sev2: #FFB066;
+  --sev3: #F5D060;
+  --sev4: #AFBFE0;
+  --ok: #5FD3A0;
 
-  --shadow-pop: 0 16px 40px -12px oklch(0 0 0 / 55%), 0 0 0 1px oklch(0.95 0.01 160 / 12%);
+  --chart-1: #AFBFE0;
+  --chart-2: #8096BA;
+  --chart-3: #D6DEEF;
+  --chart-4: #5FD3A0;
+  --chart-5: #FF8A80;
+
+  --status-detected: var(--sev1);
+  --status-acknowledged: var(--sev2);
+  --status-investigating: #AEB8F5;
+  --status-identified: #94AAD4;
+  --status-mitigating: #D6B87D;
+  --status-resolved: var(--ok);
+  --status-closed: var(--muted-foreground);
+
+  --shadow-soft: 0 10px 28px -16px rgba(0, 0, 0, 0.62);
+  --shadow-pop: 0 18px 44px -12px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(182, 197, 222, 0.16);
 }
 
 @layer base {
@@ -141,6 +198,10 @@
     /* Thin scrollbars that follow the theme (Firefox + Chromium) */
     scrollbar-width: thin;
     scrollbar-color: var(--input) transparent;
+  }
+
+  button {
+    min-height: 2.75rem;
   }
 
   html {
@@ -221,7 +282,8 @@
   }
 
   ::selection {
-    background: color-mix(in oklab, var(--primary) 30%, transparent);
+    background: color-mix(in srgb, var(--primary) 30%, transparent);
+    color: var(--foreground);
   }
 
   :focus-visible {
@@ -232,6 +294,15 @@
 
 /* ---------- Buttons, fields and shared primitives ---------- */
 @layer components {
+  .landing-hero {
+    background-color: var(--background);
+    background-image:
+      radial-gradient(ellipse at 18% 0%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 34rem),
+      radial-gradient(ellipse at 88% 18%, color-mix(in srgb, var(--input) 9%, transparent), transparent 30rem),
+      radial-gradient(color-mix(in srgb, var(--foreground) 7%, transparent) 0.75px, transparent 0.75px);
+    background-size: auto, auto, 18px 18px;
+  }
+
   /* ===== Buttons ===== */
   .btn {
     --btn-fg: var(--foreground);
@@ -239,7 +310,7 @@
     align-items: center;
     justify-content: center;
     gap: 0.4rem;
-    min-height: 2.25rem;
+    min-height: 2.75rem;
     padding: 0 0.875rem;
     border-radius: var(--radius-md);
     border: 1px solid transparent;
@@ -269,28 +340,45 @@
     outline-offset: 2px;
   }
   .btn-sm {
-    min-height: 1.875rem;
+    min-height: 2.75rem;
     padding: 0 0.625rem;
     font-size: 0.8125rem;
   }
   /* Icon-only: always give it an aria-label in markup */
   .btn-icon {
-    width: 2.25rem;
+    width: 2.75rem;
     padding: 0;
   }
   .btn-icon.btn-sm {
-    width: 1.875rem;
+    width: 2.75rem;
   }
 
   .btn-primary {
-    --btn-fg: var(--primary-foreground);
-    background: var(--primary);
+    --btn-fg: var(--button-primary-foreground);
+    background: var(--button-primary);
   }
   .btn-primary:hover:not(:disabled) {
-    background: color-mix(in oklab, var(--primary) 86%, var(--foreground));
+    background: var(--button-primary-hover);
   }
   .btn-primary:active:not(:disabled) {
-    background: color-mix(in oklab, var(--primary) 78%, var(--foreground));
+    background: var(--button-primary-active);
+  }
+
+  .btn-status {
+    --btn-fg: var(--status-spine);
+    border-color: color-mix(in srgb, var(--status-spine) 45%, transparent);
+    background: color-mix(in srgb, var(--status-spine) 12%, transparent);
+  }
+  .btn-status:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--status-spine) 20%, transparent);
+  }
+  .btn-status:active:not(:disabled) {
+    background: color-mix(in srgb, var(--status-spine) 28%, transparent);
+  }
+
+  .sidebar-nav-active {
+    background: var(--button-primary);
+    color: var(--button-primary-foreground);
   }
 
   .btn-secondary {
@@ -301,7 +389,7 @@
     background: var(--accent);
   }
   .btn-secondary:active:not(:disabled) {
-    background: color-mix(in oklab, var(--accent) 88%, var(--foreground));
+    background: color-mix(in srgb, var(--accent) 88%, var(--foreground));
   }
 
   .btn-ghost {
@@ -314,32 +402,32 @@
   }
   .btn-ghost:active:not(:disabled) {
     --btn-fg: var(--foreground);
-    background: color-mix(in oklab, var(--accent) 88%, var(--foreground));
+    background: color-mix(in srgb, var(--accent) 88%, var(--foreground));
   }
 
   .btn-ok {
     --btn-fg: var(--ok);
-    background: color-mix(in oklab, var(--ok) 12%, transparent);
-    border-color: color-mix(in oklab, var(--ok) 40%, transparent);
+    background: color-mix(in srgb, var(--ok) 12%, transparent);
+    border-color: color-mix(in srgb, var(--ok) 40%, transparent);
   }
   .btn-ok:hover:not(:disabled) {
-    background: color-mix(in oklab, var(--ok) 20%, transparent);
+    background: color-mix(in srgb, var(--ok) 20%, transparent);
   }
   .btn-ok:active:not(:disabled) {
-    background: color-mix(in oklab, var(--ok) 28%, transparent);
+    background: color-mix(in srgb, var(--ok) 28%, transparent);
   }
 
   /* Destructive actions: tinted, not a loud solid fill */
   .btn-danger {
     --btn-fg: var(--destructive);
-    background: color-mix(in oklab, var(--destructive) 10%, transparent);
-    border-color: color-mix(in oklab, var(--destructive) 42%, transparent);
+    background: color-mix(in srgb, var(--destructive) 10%, transparent);
+    border-color: color-mix(in srgb, var(--destructive) 42%, transparent);
   }
   .btn-danger:hover:not(:disabled) {
-    background: color-mix(in oklab, var(--destructive) 18%, transparent);
+    background: color-mix(in srgb, var(--destructive) 18%, transparent);
   }
   .btn-danger:active:not(:disabled) {
-    background: color-mix(in oklab, var(--destructive) 26%, transparent);
+    background: color-mix(in srgb, var(--destructive) 26%, transparent);
   }
 
   /* Loading: set aria-busy="true" (and disabled) while a request runs.
@@ -381,7 +469,7 @@
   .field {
     display: block;
     width: 100%;
-    min-height: 2.5rem;
+    min-height: 2.75rem;
     padding: 0.5rem 0.75rem;
     border-radius: var(--radius-md);
     border: 1px solid var(--input);
@@ -392,16 +480,17 @@
   }
   .field::placeholder {
     color: var(--muted-foreground);
-    opacity: 0.85;
+    opacity: 1;
   }
   .field:hover:not(:focus):not(:disabled):not([readonly]):not([aria-invalid="true"]) {
     border-color: color-mix(in oklab, var(--input), var(--foreground) 18%);
   }
   .field:focus {
-    /* transparent outline stays visible in forced-colors mode */
-    outline: 2px solid transparent;
     border-color: var(--ring);
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 25%, transparent);
+  }
+  .field:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
   .field:disabled,
   .field[readonly] {
@@ -415,7 +504,7 @@
   }
   .field[aria-invalid="true"]:focus,
   .field:user-invalid:focus {
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 25%, transparent);
+    border-color: var(--destructive);
   }
   textarea.field {
     line-height: 1.5;
@@ -460,10 +549,14 @@
 
   /* ===== Rows that open something ===== */
   .row-link {
-    transition: background-color 0.12s;
+    transition: background-color 0.12s, transform 0.16s var(--ease), box-shadow 0.16s var(--ease);
   }
   .row-link:hover {
-    background: color-mix(in oklab, var(--accent) 55%, transparent);
+    background: var(--surface);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-soft);
+    position: relative;
+    z-index: 1;
   }
   .row-link:active {
     background: color-mix(in oklab, var(--accent) 80%, transparent);
@@ -484,12 +577,46 @@
   .spine-sev2 { --spine: var(--sev2); }
   .spine-sev3 { --spine: var(--sev3); }
   .spine-sev4 { --spine: var(--sev4); }
+  .spine-status-detected { --status-spine: var(--status-detected); }
+  .spine-status-acknowledged { --status-spine: var(--status-acknowledged); }
+  .spine-status-investigating { --status-spine: var(--status-investigating); }
+  .spine-status-identified { --status-spine: var(--status-identified); }
+  .spine-status-mitigating { --status-spine: var(--status-mitigating); }
+  .spine-status-resolved { --status-spine: var(--status-resolved); }
+  .spine-status-closed { --status-spine: var(--status-closed); }
+  .badge-status { --badge: var(--status-spine); }
+  .status-fill { background-color: var(--status-spine); }
+  .status-fill-on-dark {
+    background-color: color-mix(in srgb, var(--status-spine) 52%, var(--sidebar-foreground));
+  }
+  .status-text { color: var(--status-spine); }
+  .spine-combined {
+    position: relative;
+    border-left-color: transparent;
+  }
+  .spine-combined::before {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 3px;
+    background: linear-gradient(to bottom, var(--spine) 0 50%, var(--status-spine) 50% 100%);
+    content: "";
+    pointer-events: none;
+  }
 
   /* ===== Panel: flat container, hairline head, no shadow ===== */
   .panel {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-soft);
+  }
+  .panel-interactive {
+    transition: transform 160ms var(--ease), box-shadow 160ms var(--ease);
+  }
+  .panel-interactive:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-pop);
   }
   .panel-head {
     display: flex;
@@ -517,10 +644,10 @@
     height: 1.375rem;
     padding: 0 0.5rem;
     border-radius: var(--radius-sm);
-    border: 1px solid color-mix(in oklab, var(--badge) 32%, transparent);
-    background: color-mix(in oklab, var(--badge) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--badge) 30%, transparent);
+    background: color-mix(in srgb, var(--badge) 10%, transparent);
     /* Mixed toward foreground so text keeps AA on its own tint */
-    color: color-mix(in oklab, var(--badge) 78%, var(--foreground));
+    color: var(--badge);
     font-size: 0.75rem;
     line-height: 1;
     font-weight: 500;
@@ -547,7 +674,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    min-height: 1.75rem;
+    min-height: 2.75rem;
     padding: 0 0.625rem;
     border-radius: var(--radius-md);
     border: 1px solid var(--input);
@@ -564,9 +691,9 @@
   }
   .chip[aria-pressed="true"],
   .chip[aria-current="true"] {
-    background: color-mix(in oklab, var(--primary) 12%, transparent);
-    border-color: color-mix(in oklab, var(--primary) 45%, transparent);
-    color: color-mix(in oklab, var(--primary) 80%, var(--foreground));
+    background: color-mix(in srgb, var(--primary) 12%, transparent);
+    border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+    color: var(--primary);
   }
   @media (pointer: coarse) {
     .chip {
@@ -578,7 +705,7 @@
   .skeleton {
     display: block;
     border-radius: var(--radius-sm);
-    background: color-mix(in oklab, var(--foreground) 8%, transparent);
+    background: color-mix(in srgb, var(--foreground) 8%, transparent);
     animation: if-pulse 1.4s ease-in-out infinite;
   }
   .skeleton-line {
@@ -625,9 +752,9 @@
     align-items: flex-start;
     gap: 0.625rem;
     padding: 0.625rem 0.75rem;
-    border: 1px solid color-mix(in oklab, var(--tone) 35%, transparent);
+    border: 1px solid color-mix(in srgb, var(--tone) 35%, transparent);
     border-radius: var(--radius-md);
-    background: color-mix(in oklab, var(--tone) 8%, var(--surface));
+    background: color-mix(in srgb, var(--tone) 8%, var(--surface));
     color: var(--foreground);
     font-size: 0.875rem;
     line-height: 1.4;
@@ -710,6 +837,18 @@
   line-height: 1rem;
   font-weight: 500;
   color: var(--muted-foreground);
+}
+
+@utility soft-shadow {
+  box-shadow: var(--shadow-soft);
+}
+
+@utility hairline {
+  border-color: var(--hairline);
+}
+
+@utility animate-enter {
+  animation: if-rise var(--dur) var(--ease) both;
 }
 
 /* Type hierarchy: page title > section title > secondary meta */
