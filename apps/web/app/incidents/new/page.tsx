@@ -50,7 +50,7 @@ export default function NewIncidentPage() {
         <ArrowLeft className="h-4 w-4" aria-hidden />
         Back
       </button>
-      <h1 className="text-2xl font-semibold text-foreground sm:text-[1.75rem]">Declare an incident</h1>
+      <h1 className="text-[1.5rem] font-semibold leading-tight text-foreground sm:text-[1.75rem]">Declare an incident</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         This opens a shared room. You become the first responder and can add teammates by email.
       </p>
@@ -133,11 +133,11 @@ export default function NewIncidentPage() {
           </div>
         </fieldset>
 
-        <div className="flex justify-end gap-2 border-t border-border pt-5">
-          <button type="button" onClick={() => router.back()} className="btn btn-ghost">
+        <div className="flex flex-col-reverse gap-2 border-t border-border pt-5 sm:flex-row sm:justify-end">
+          <button type="button" onClick={() => router.back()} className="btn btn-ghost w-full sm:w-auto">
             Cancel
           </button>
-          <button type="submit" disabled={loading} className="btn btn-primary">
+          <button type="submit" disabled={loading} className="btn btn-primary w-full sm:w-auto">
             <Plus className="h-4 w-4" aria-hidden />
             {loading ? "Declaring incident..." : "Declare incident"}
           </button>

@@ -124,7 +124,7 @@ export function MobileNav() {
           </button>
         )}
       </div>
-      <nav aria-label="Main" className="flex gap-1 px-3 pb-2">
+      <nav aria-label="Main" className="mobile-nav-scroll flex gap-1 px-3 pb-2">
         {nav.map(({ href, label, match }) => {
           const active = match(pathname);
           return (

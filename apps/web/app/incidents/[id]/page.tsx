@@ -158,7 +158,7 @@ export default function IncidentRoomPage() {
   return (
     <div className="mx-auto max-w-[1500px] lg:flex lg:h-[calc(100dvh-7.5rem)] lg:min-h-[calc(100dvh-7.5rem)] lg:flex-col">
       {/* Header: severity spine, identity, lifecycle and actions */}
-      <header className={`${PANEL} ${incidentSpine(incident.severity, incident.status)} mb-6 p-5`}>
+      <header className={`${PANEL} ${incidentSpine(incident.severity, incident.status)} mb-5 p-4 sm:p-5`}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <Link
             href="/incidents"
@@ -178,7 +178,7 @@ export default function IncidentRoomPage() {
 
         <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 max-w-3xl">
-            <h1 className="text-2xl font-semibold leading-tight text-foreground sm:text-[1.75rem]">
+            <h1 className="text-[1.5rem] font-semibold leading-tight text-foreground sm:text-[1.75rem]">
               {incident.title}
             </h1>
             {incident.description && (

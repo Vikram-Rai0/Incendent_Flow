@@ -176,7 +176,7 @@ export default function DashboardPage() {
                 : `${active.length} active ${active.length === 1 ? "incident" : "incidents"}, none critical.`}
           </p>
         </div>
-        <Link href="/incidents/new" className="btn btn-primary">
+        <Link href="/incidents/new" className="btn btn-primary w-full sm:w-auto">
           <Plus className="h-4 w-4" aria-hidden />
           Declare incident
         </Link>

@@ -296,7 +296,7 @@ export function Navbar() {
       <NotificationMenu />
       <Link href="/incidents/new" className="btn btn-primary btn-sm gap-1" aria-label="Declare incident">
         <Plus className="h-3.5 w-3.5" aria-hidden />
-        Declare incident
+        <span className="hidden min-[380px]:inline">Declare incident</span>
       </Link>
       <ThemeToggle />
     </header>

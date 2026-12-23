@@ -62,7 +62,7 @@ export function TaskList({ tasks, responders, currentUserId, onClaimTask, onComp
 
   return (
     <section aria-labelledby="tasks-title">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 id="tasks-title" className="text-sm font-semibold text-foreground">
           Investigation
         </h2>
@@ -188,7 +188,7 @@ function TaskCard({
 
   return (
     <li className={isClaimed && isMine ? "bg-primary/5" : undefined}>
-      <div className="flex items-center gap-3 px-4 py-3">
+      <div className="grid grid-cols-[1.25rem_minmax(0,1fr)] items-start gap-x-3 gap-y-2 px-4 py-3 sm:flex sm:items-center">
         {/* Marker: done = check, in progress = filled ring, unclaimed = empty ring */}
         <span className="flex h-5 w-5 shrink-0 items-center justify-center" aria-hidden>
           {isDone ? (
@@ -216,14 +216,14 @@ function TaskCard({
         </div>
 
         {isUnclaimed && (
-          <button onClick={handleClaim} disabled={busy} className="btn btn-secondary btn-sm shrink-0">
+          <button onClick={handleClaim} disabled={busy} className="btn btn-secondary btn-sm col-start-2 w-full shrink-0 sm:col-auto sm:w-auto">
             {busy ? "Claiming..." : "Claim"}
           </button>
         )}
 
         {/* Only the owner sees this. The server enforces it too. */}
         {isClaimed && isMine && (
-          <button onClick={handleComplete} disabled={busy} className="btn btn-ok btn-sm shrink-0">
+          <button onClick={handleComplete} disabled={busy} className="btn btn-ok btn-sm col-start-2 w-full shrink-0 sm:col-auto sm:w-auto">
             {busy ? "Saving..." : "Mark done"}
           </button>
         )}

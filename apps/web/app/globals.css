@@ -252,7 +252,7 @@
     background-color: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
-    font-size: 0.9375rem;
+    font-size: 1rem;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     /* Guard against sideways scroll; clip (unlike hidden) keeps sticky working */
@@ -851,30 +851,75 @@
   animation: if-rise var(--dur) var(--ease) both;
 }
 
+@media (max-width: 639px) {
+  main#main {
+    padding-inline: 0.875rem;
+  }
+
+  .btn-sm {
+    font-size: 0.875rem;
+  }
+
+  .field,
+  textarea.field,
+  select.field {
+    font-size: 1rem;
+  }
+
+  .label-xs {
+    font-size: 0.8125rem;
+  }
+
+  .panel {
+    border-radius: 0.625rem;
+  }
+
+  .mobile-nav-scroll {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+  }
+
+  .mobile-nav-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mobile-nav-scroll > a {
+    flex: 0 0 auto;
+    font-size: 0.9375rem;
+  }
+}
+
+@media (max-width: 359px) {
+  main#main {
+    padding-inline: 0.75rem;
+  }
+}
+
 /* Type hierarchy: page title > section title > secondary meta */
 @utility title-page {
   font-family: var(--font-display);
-  font-size: 1.375rem;
-  line-height: 1.75rem;
+  font-size: 1.5rem;
+  line-height: 2rem;
   font-weight: 600;
   letter-spacing: -0.015em;
   @media (min-width: 48rem) {
-    font-size: 1.5rem;
-    line-height: 2rem;
+    font-size: 1.625rem;
+    line-height: 2.125rem;
   }
 }
 
 @utility title-section {
   font-family: var(--font-display);
-  font-size: 0.9375rem;
-  line-height: 1.25rem;
+  font-size: 1rem;
+  line-height: 1.375rem;
   font-weight: 600;
   letter-spacing: -0.006em;
 }
 
 @utility meta {
-  font-size: 0.8125rem;
-  line-height: 1.25rem;
+  font-size: 0.875rem;
+  line-height: 1.375rem;
   color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }

@@ -46,7 +46,7 @@ export default function AuthShell({ title, subtitle, activeTab, children }: Auth
       </aside>
 
       {/* Sign in / register panel */}
-      <main className="flex min-h-screen flex-col px-6 py-5 sm:px-10">
+      <main className="flex min-h-screen flex-col px-4 py-5 sm:px-10">
         <div className="flex items-center justify-between">
           <Link href="/" aria-label="IncidentFlow home" className="lg:hidden">
             <Logo />
@@ -55,8 +55,8 @@ export default function AuthShell({ title, subtitle, activeTab, children }: Auth
         </div>
 
         <div className="flex flex-1 items-center justify-center py-8">
-          <div className="w-full max-w-sm rounded-xl border border-border bg-surface p-6 shadow-soft sm:p-8">
-            <h1 className="text-2xl font-semibold">{title}</h1>
+          <div className="w-full max-w-sm rounded-xl border border-border bg-surface p-4 shadow-soft sm:p-8">
+            <h1 className="text-[1.375rem] font-semibold leading-tight sm:text-2xl">{title}</h1>
             <p className="mt-1.5 text-sm text-muted-foreground">{subtitle}</p>
 
             {activeTab !== "none" && (

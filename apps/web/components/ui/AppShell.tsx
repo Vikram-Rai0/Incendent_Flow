@@ -42,7 +42,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main
           id="main"
           tabIndex={-1}
-          className="px-4 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] outline-none sm:px-6 lg:px-10 lg:pt-8 lg:pb-8"
+          className="px-3.5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-none sm:px-6 sm:pt-6 lg:px-10 lg:pt-8 lg:pb-8"
         >
           {children}
         </main>

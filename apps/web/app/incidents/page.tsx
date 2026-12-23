@@ -295,7 +295,24 @@ export default function IncidentsPage() {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="divide-y divide-border md:hidden">
+            {visible.map((incident) => (
+              <MobileIncidentCard
+                key={incident.id}
+                incident={incident}
+                now={now}
+                isAdmin={isAdmin}
+                canEdit={isAdmin && incident.createdBy === user?.id}
+                onOpen={() => router.push(`/incidents/${incident.id}`)}
+                onEdit={() => openIncidentDialog({ kind: "edit", incident })}
+                onArchive={() => openIncidentDialog({ kind: "archive", incident })}
+                onRestore={() => openIncidentDialog({ kind: "restore", incident })}
+                onDelete={() => openIncidentDialog({ kind: "delete", incident })}
+              />
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
             <table className={`w-full ${isAdmin ? "min-w-[700px]" : "min-w-[640px]"} text-left text-sm`}>
               <thead>
                 <tr className="border-b border-border bg-elevated text-xs font-medium text-muted-foreground">
@@ -327,6 +344,7 @@ export default function IncidentsPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
       <AccessibleDialog
@@ -442,6 +460,83 @@ function FilterSelect({
       </select>
       <ChevronDown aria-hidden className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
     </div>
+  );
+}
+
+function MobileIncidentCard({
+  incident,
+  now,
+  isAdmin,
+  canEdit,
+  onOpen,
+  onEdit,
+  onArchive,
+  onRestore,
+  onDelete,
+}: {
+  incident: Incident;
+  now: number;
+  isAdmin: boolean;
+  canEdit: boolean;
+  onOpen: () => void;
+  onEdit: () => void;
+  onArchive: () => void;
+  onRestore: () => void;
+  onDelete: () => void;
+}) {
+  const extra = withOptional(incident);
+  const finished = incident.status === "RESOLVED" || incident.status === "CLOSED";
+  const endIso = extra.resolvedAt ?? extra.updatedAt;
+  const endMs = finished && endIso ? new Date(endIso).getTime() : now;
+  const responders = Array.isArray(incident.responders) ? incident.responders : [];
+
+  return (
+    <article className={`${incidentSpine(incident.severity, incident.status)} relative`}>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="block w-full px-4 py-4 text-left"
+      >
+        <div className="flex items-center gap-2 pr-10">
+          <SeverityChip severity={incident.severity} />
+          <StatusPill status={incident.status} />
+        </div>
+        <h2 className="mt-2 text-base font-semibold leading-snug text-foreground">{incident.title}</h2>
+        {extra.service && (
+          <p className="mt-1 text-sm text-muted-foreground">{extra.service}</p>
+        )}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+          <span className="font-mono text-xs">{shortId(incident.id)}</span>
+          <span className="tnum">{formatDuration(incident.createdAt, endMs)} open</span>
+        </div>
+        {responders.length > 0 && (
+          <div className="mt-3 flex items-center gap-2">
+            <span className="flex -space-x-2">
+              {responders.slice(0, 4).map((r) => (
+                <span key={r.userId} title={nameOf(r)} className="rounded-md ring-2 ring-surface">
+                  <Avatar name={nameOf(r)} size="sm" />
+                </span>
+              ))}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {responders.length} {responders.length === 1 ? "responder" : "responders"}
+            </span>
+          </div>
+        )}
+      </button>
+      {isAdmin && (
+        <div className="absolute right-2 top-2">
+          <IncidentActionsMenu
+            incident={incident}
+            canEdit={canEdit}
+            onEdit={onEdit}
+            onArchive={onArchive}
+            onRestore={onRestore}
+            onDelete={onDelete}
+          />
+        </div>
+      )}
+    </article>
   );
 }
 

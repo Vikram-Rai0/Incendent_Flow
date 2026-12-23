@@ -177,7 +177,7 @@ export function CommentThread({ comments, currentUserId, onPostComment, highligh
             className="field resize-none"
           />
           <div className="mt-2 flex items-center justify-between">
-            <span className="text-xs text-muted-foreground">Ctrl + Enter to send</span>
+            <span className="hidden text-xs text-muted-foreground sm:inline">Ctrl + Enter to send</span>
             <button type="submit" disabled={loading || !body.trim()} className="btn btn-primary btn-sm">
               <Plus className="h-4 w-4" aria-hidden />
               {loading ? "Sending..." : "Post update"}

@@ -113,7 +113,7 @@ export function ResponderPanel({
           <label htmlFor="add-responder" className="sr-only">
             Add a responder by email
           </label>
-          <div className="flex gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row">
             <input
               id="add-responder"
               type="email"
@@ -122,7 +122,7 @@ export function ResponderPanel({
               placeholder="Add by email"
               className="field min-w-0 flex-1"
             />
-            <button type="submit" disabled={loading || !email.trim()} className="btn btn-secondary inline-flex items-center gap-1">
+            <button type="submit" disabled={loading || !email.trim()} className="btn btn-secondary w-full gap-1 sm:w-auto">
               <Plus className="h-4 w-4" aria-hidden />
               {loading ? "Adding..." : "Add"}
             </button>

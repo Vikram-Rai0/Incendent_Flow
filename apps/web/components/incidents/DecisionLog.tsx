@@ -79,8 +79,8 @@ export function DecisionLog({ decisions, onLogDecision, highlightDecisionId }: P
 
   return (
     <div className={PANEL}>
-      <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
-        <p className="text-sm text-muted-foreground">What was decided, and why. Permanent once logged.</p>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3 sm:px-5">
+        <p className="min-w-32 flex-1 text-sm text-muted-foreground">What was decided, and why. Permanent once logged.</p>
         <button
           onClick={() => setShowForm(!showForm)}
           aria-expanded={showForm}
