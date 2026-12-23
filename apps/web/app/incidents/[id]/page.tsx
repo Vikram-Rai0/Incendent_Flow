@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { useIncidentRoom } from "@/hooks/useIncidentRoom";
 import { TaskList } from "@/components/incidents/TaskList";
@@ -17,7 +17,7 @@ import { ResponderPanel } from "@/components/incidents/ResponderPanel";
 import { PresenceBar } from "@/components/incidents/PresenceBar";
 import { StatusRail, StatusActions } from "@/components/incidents/StatusBadge";
 import { PostIncidentSummary } from "@/components/incidents/PostIncidentSummary";
-import { PANEL, SeverityChip, elapsedSince, severityOf, shortId } from "@/components/ui/kit";
+import { incidentSpine, PANEL, SeverityChip, elapsedSince, shortId } from "@/components/ui/kit";
 
 const ELLIPSIS = "\u2026";
 
@@ -41,8 +41,16 @@ function formatStamp(iso: string) {
 export default function IncidentRoomPage() {
   const params = useParams();
   const incidentId = params.id as string;
-  const [tab, setTab] = useState<Tab>("timeline");
+  const searchParams = useSearchParams();
+  const focus = searchParams.get("focus");
+  const notificationEventId = searchParams.get("event");
+  const [tab, setTab] = useState<Tab>(() => (focus === "decision" ? "decisions" : "timeline"));
   const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (focus === "decision") setTab("decisions");
+    else if (focus === "discussion" || focus === "incident") setTab("timeline");
+  }, [focus]);
 
   // Keeps "open for" fresh while the room is open
   useEffect(() => {
@@ -64,6 +72,19 @@ export default function IncidentRoomPage() {
     completeTask,
     logDecision,
   } = useIncidentRoom(incidentId);
+
+  useEffect(() => {
+    if (focus !== "discussion" || !incident) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById("incident-discussion")?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "center",
+      });
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [focus, incident?.id]);
 
   if (accessError) {
     const messages = {
@@ -100,20 +121,48 @@ export default function IncidentRoomPage() {
     );
   }
 
-  const sev = severityOf(incident.severity);
   const finished = incident.status === "RESOLVED" || incident.status === "CLOSED";
   const endMs = finished && incident.resolvedAt ? new Date(incident.resolvedAt).getTime() : now;
   const commander =
     incident.responders.find((r) => r.userId === incident.commanderId)?.user?.name ?? null;
+  const notificationEvent = notificationEventId
+    ? incident.timelineEvents.find((event) => event.id === notificationEventId)
+    : undefined;
+  const decisionText = notificationEvent?.payload?.decisionText;
+  const matchingDecisions =
+    notificationEvent?.type === "decision.created" && typeof decisionText === "string"
+      ? incident.decisions
+          .filter(
+            (decision) =>
+              decision.madeBy === notificationEvent.actorId && decision.decisionText === decisionText
+          )
+          .sort(
+            (a, b) =>
+              Math.abs(new Date(a.createdAt).getTime() - new Date(notificationEvent.createdAt).getTime()) -
+              Math.abs(new Date(b.createdAt).getTime() - new Date(notificationEvent.createdAt).getTime())
+          )
+      : [];
+  const highlightedDecisionId = matchingDecisions[0]?.id ?? null;
+  const matchingComments =
+    notificationEvent?.type === "comment.created"
+      ? incident.comments
+          .filter((comment) => comment.userId === notificationEvent.actorId)
+          .sort(
+            (a, b) =>
+              Math.abs(new Date(a.createdAt).getTime() - new Date(notificationEvent.createdAt).getTime()) -
+              Math.abs(new Date(b.createdAt).getTime() - new Date(notificationEvent.createdAt).getTime())
+          )
+      : [];
+  const highlightedCommentId = matchingComments[0]?.id ?? null;
 
   return (
     <div className="mx-auto max-w-[1500px] lg:flex lg:h-[calc(100dvh-7.5rem)] lg:min-h-[calc(100dvh-7.5rem)] lg:flex-col">
       {/* Header: severity spine, identity, lifecycle and actions */}
-      <header className={`${PANEL} ${sev.spine} mb-6 p-5`}>
+      <header className={`${PANEL} ${incidentSpine(incident.severity, incident.status)} mb-6 p-5`}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <Link
             href="/incidents"
-            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+            className="inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Incidents
           </Link>
@@ -148,7 +197,7 @@ export default function IncidentRoomPage() {
         {connectionStatus !== "live" && connectionStatus !== "connecting" && (
           <p
             role="status"
-            className="mt-4 rounded-md border border-sev3/40 bg-sev3/10 px-3 py-2 text-sm text-sev3"
+            className="alert alert-info mt-4"
           >
             {connectionStatus === "reconnecting"
               ? "Live updates paused. Reconnecting and fetching the latest state."
@@ -162,6 +211,7 @@ export default function IncidentRoomPage() {
         <div className="min-w-0 space-y-6 lg:flex lg:min-h-0 lg:flex-col">
           <TaskList
             tasks={incident.tasks}
+            responders={incident.responders}
             currentUserId={currentUserId}
             onClaimTask={claimTask}
             onCompleteTask={completeTask}
@@ -180,7 +230,7 @@ export default function IncidentRoomPage() {
                     aria-selected={selected}
                     aria-controls="record-panel"
                     onClick={() => setTab(t.id)}
-                    className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
+                    className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-medium transition-colors ${
                       selected
                         ? "border-primary text-foreground"
                         : "border-transparent text-muted-foreground hover:text-foreground"
@@ -205,7 +255,11 @@ export default function IncidentRoomPage() {
             >
               {tab === "timeline" && <Timeline events={incident.timelineEvents} />}
               {tab === "decisions" && (
-                <DecisionLog decisions={incident.decisions} onLogDecision={logDecision} />
+                <DecisionLog
+                  decisions={incident.decisions}
+                  onLogDecision={logDecision}
+                  highlightDecisionId={highlightedDecisionId}
+                />
               )}
               {tab === "summary" && <PostIncidentSummary incidentId={incidentId} status={incident.status} />}
             </div>
@@ -253,6 +307,7 @@ export default function IncidentRoomPage() {
             comments={incident.comments}
             currentUserId={currentUserId}
             onPostComment={postComment}
+            highlightCommentId={highlightedCommentId}
           />
         </div>
       </div>
@@ -264,8 +319,8 @@ function ConnectionStatus({ status }: { status: string }) {
   const config =
     {
       live: { text: "Live", dot: "bg-ok presence-ping text-ok", tone: "text-ok" },
-      reconnecting: { text: `Reconnecting${ELLIPSIS}`, dot: "bg-sev3 animate-pulse", tone: "text-sev3" },
-      disconnected: { text: "Disconnected", dot: "bg-sev1", tone: "text-sev1" },
+      reconnecting: { text: `Reconnecting${ELLIPSIS}`, dot: "bg-primary animate-pulse", tone: "text-primary" },
+      disconnected: { text: "Disconnected", dot: "bg-destructive", tone: "text-destructive" },
       connecting: { text: `Connecting${ELLIPSIS}`, dot: "bg-muted-foreground animate-pulse", tone: "text-muted-foreground" },
     }[status] ?? { text: status, dot: "bg-muted-foreground", tone: "text-muted-foreground" };
 
