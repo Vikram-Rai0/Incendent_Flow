@@ -2,10 +2,14 @@
 // All incident business logic. Every state change saves to the database,
 // then broadcasts to the incident room.
 
-import { IncidentStatus, Severity } from "@prisma/client";
+import { IncidentStatus, Prisma, Severity } from "@prisma/client";
 import { prisma } from "../../db/prisma";
 import { isValidTransition, getAllowedTransitions } from "./incident.statemachine";
-import { broadcastNotificationToIncident, broadcastToIncident } from "../../realtime/broadcaster";
+import {
+  broadcastNotificationToIncident,
+  broadcastToIncident,
+  removeUserFromIncidentRoom,
+} from "../../realtime/broadcaster";
 import { recordTimelineEvent } from "./timeline.service";
 import { loadActors, toActor, withActor } from "./actors";
 
@@ -36,6 +40,124 @@ export async function createIncident(
   return incident;
 }
 
+async function publishAdminIncidentEvent(
+  incidentId: string,
+  commanderId: string | null,
+  event: {
+    id: string;
+    createdAt: Date;
+    type: string;
+    incidentId: string;
+    actorId: string | null;
+    payload: Prisma.JsonValue;
+  },
+) {
+  const eventWithActor = await withActor(event, commanderId);
+  broadcastToIncident(incidentId, "timeline:created", { event: eventWithActor });
+  await broadcastNotificationToIncident(incidentId, eventWithActor);
+}
+
+export async function updateAdminIncident(
+  incidentId: string,
+  actorId: string,
+  input: { title?: string; description?: string; severity?: Severity },
+) {
+  const result = await prisma.$transaction(async (tx) => {
+    const current = await tx.incident.findUnique({ where: { id: incidentId } });
+    if (!current) return { outcome: "not_found" as const };
+    if (current.createdBy !== actorId) return { outcome: "forbidden" as const };
+    if (current.archivedAt) return { outcome: "archived" as const };
+
+    const incident = await tx.incident.update({ where: { id: incidentId }, data: input });
+    const event = await tx.timelineEvent.create({
+      data: {
+        incidentId,
+        type: "incident.updated",
+        actorId,
+        payload: { fields: Object.keys(input) },
+      },
+    });
+    return { outcome: "success" as const, incident, event, commanderId: current.commanderId };
+  });
+
+  if (result.outcome === "success") {
+    const hydrated = await getIncident(incidentId);
+    if (hydrated) {
+      await publishAdminIncidentEvent(incidentId, result.commanderId, result.event);
+      broadcastToIncident(incidentId, "incident:updated", { incident: hydrated });
+      return { ...result, incident: hydrated };
+    }
+  }
+  return result;
+}
+
+export async function setAdminIncidentArchived(
+  incidentId: string,
+  actorId: string,
+  archived: boolean,
+) {
+  const result = await prisma.$transaction(async (tx) => {
+    const current = await tx.incident.findUnique({ where: { id: incidentId } });
+    if (!current) return { outcome: "not_found" as const };
+    if ((current.archivedAt !== null) === archived) {
+      return { outcome: "success" as const, incident: current, event: null, commanderId: current.commanderId };
+    }
+
+    const incident = await tx.incident.update({
+      where: { id: incidentId },
+      data: { archivedAt: archived ? new Date() : null },
+    });
+    const event = await tx.timelineEvent.create({
+      data: {
+        incidentId,
+        type: archived ? "incident.archived" : "incident.restored",
+        actorId,
+      },
+    });
+    return { outcome: "success" as const, incident, event, commanderId: current.commanderId };
+  });
+
+  if (result.outcome === "success") {
+    const hydrated = await getIncident(incidentId);
+    if (hydrated) {
+      if (result.event) {
+        await publishAdminIncidentEvent(incidentId, result.commanderId, result.event);
+      }
+      broadcastToIncident(incidentId, "incident:updated", { incident: hydrated });
+      return { ...result, incident: hydrated };
+    }
+  }
+  return result;
+}
+
+export async function deleteAdminIncident(incidentId: string) {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const current = await tx.incident.findUnique({ where: { id: incidentId }, select: { id: true } });
+      if (!current) return { outcome: "not_found" as const };
+
+      const [tasks, responders, comments, decisions, timelineEvents] = await Promise.all([
+        tx.task.count({ where: { incidentId } }),
+        tx.incidentResponder.count({ where: { incidentId } }),
+        tx.comment.count({ where: { incidentId } }),
+        tx.decision.count({ where: { incidentId } }),
+        tx.timelineEvent.count({ where: { incidentId } }),
+      ]);
+      if (tasks + responders + comments + decisions + timelineEvents > 0) {
+        return { outcome: "has_history" as const };
+      }
+
+      await tx.incident.delete({ where: { id: incidentId } });
+      return { outcome: "success" as const };
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+      return { outcome: "has_history" as const };
+    }
+    throw error;
+  }
+}
+
 export async function getIncident(incidentId: string) {
   const incident = await prisma.incident.findUnique({
     where: { id: incidentId },
@@ -45,6 +167,7 @@ export async function getIncident(incidentId: string) {
       decisions: { orderBy: { createdAt: "asc" } },
       timelineEvents: { orderBy: { createdAt: "asc" } },
       responders: {
+        where: { leftAt: null },
         include: { user: { select: { id: true, name: true, email: true } } },
       },
     },
@@ -150,30 +273,133 @@ export async function transitionIncident(
 
 export async function addResponder(incidentId: string, actorId: string, email: string) {
   const target = await prisma.user.findUnique({ where: { email } });
-  if (!target) return { outcome: "user_not_found" as const };
+  if (!target || target.disabledAt) return { outcome: "user_not_found" as const };
+  return addUserToIncident(incidentId, actorId, target);
+}
 
-  // skipDuplicates makes this safe to repeat (idempotent).
-  // count = 1 → newly added, count = 0 → was already a responder
-  const result = await prisma.incidentResponder.createMany({
-    data: [{ incidentId, userId: target.id }],
-    skipDuplicates: true,
+export async function addUserToIncident(
+  incidentId: string,
+  actorId: string,
+  target: { id: string; name: string },
+) {
+  const [incident, currentTarget] = await Promise.all([
+    prisma.incident.findUnique({ where: { id: incidentId }, select: { id: true, archivedAt: true } }),
+    prisma.user.findUnique({ where: { id: target.id }, select: { id: true, name: true, disabledAt: true } }),
+  ]);
+  if (!incident) return { outcome: "incident_not_found" as const };
+  if (incident.archivedAt) return { outcome: "archived_incident" as const };
+  if (!currentTarget || currentTarget.disabledAt) return { outcome: "user_not_found" as const };
+
+  const existing = await prisma.incidentResponder.findUnique({
+    where: { incidentId_userId: { incidentId, userId: target.id } },
   });
-
-  if (result.count === 0) {
+  if (existing?.leftAt === null) {
     return { outcome: "already_member" as const };
   }
 
-  // actorId = WHO granted access. This is the audit trail.
+  await prisma.incidentResponder.upsert({
+    where: { incidentId_userId: { incidentId, userId: target.id } },
+    create: { incidentId, userId: target.id },
+    update: { joinedAt: new Date(), leftAt: null },
+  });
+
   await recordTimelineEvent(incidentId, "responder.added", actorId, {
     userId: target.id,
-    name: target.name,
+    name: currentTarget.name,
   });
   broadcastToIncident(incidentId, "responder:added", {
-    userId: target.id,
-    name: target.name,
+    userId: currentTarget.id,
+    name: currentTarget.name,
   });
 
   return { outcome: "added" as const };
+}
+
+export async function releaseClaimedTasks(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  incidentId?: string,
+) {
+  const where = {
+    claimedBy: userId,
+    status: "CLAIMED" as const,
+    ...(incidentId ? { incidentId } : {}),
+  };
+  const tasks = await tx.task.findMany({ where });
+  if (tasks.length === 0) return tasks;
+
+  await tx.task.updateMany({
+    where,
+    data: {
+      status: "UNCLAIMED",
+      claimedBy: null,
+      claimedAt: null,
+      version: { increment: 1 },
+    },
+  });
+
+  return tasks.map((task) => ({
+    ...task,
+    status: "UNCLAIMED" as const,
+    claimedBy: null,
+    claimedAt: null,
+    version: task.version + 1,
+  }));
+}
+
+export async function publishReleasedTasks(
+  actorId: string,
+  tasks: Awaited<ReturnType<typeof releaseClaimedTasks>>,
+) {
+  await Promise.all(tasks.map(async (task) => {
+    broadcastToIncident(task.incidentId, "task:unclaimed", { task: { ...task, claimer: null } });
+    await recordTimelineEvent(task.incidentId, "task.unclaimed", actorId, { title: task.title });
+  }));
+}
+
+export async function removeUserFromIncident(incidentId: string, actorId: string, userId: string) {
+  const result = await prisma.$transaction(async (tx) => {
+    const incident = await tx.incident.findUnique({ where: { id: incidentId }, select: { id: true } });
+    if (!incident) return { outcome: "incident_not_found" as const };
+
+    const membership = await tx.incidentResponder.findUnique({
+      where: { incidentId_userId: { incidentId, userId } },
+    });
+    if (!membership || membership.leftAt) return { outcome: "not_member" as const };
+
+    const activeCount = await tx.incidentResponder.count({ where: { incidentId, leftAt: null } });
+    if (activeCount <= 1) return { outcome: "last_responder" as const };
+
+    const changed = await tx.incidentResponder.updateMany({
+      where: { incidentId, userId, leftAt: null },
+      data: { leftAt: new Date() },
+    });
+    if (changed.count === 0) return { outcome: "not_member" as const };
+    const tasks = await releaseClaimedTasks(tx, userId, incidentId);
+    await tx.incident.updateMany({
+      where: { id: incidentId, commanderId: userId },
+      data: { commanderId: null },
+    });
+    return { outcome: "removed" as const, tasks };
+  }, { isolationLevel: "Serializable" }).catch((error: unknown) => {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
+      return { outcome: "conflict" as const };
+    }
+    throw error;
+  });
+
+  if (result.outcome !== "removed") return result;
+
+  await publishReleasedTasks(actorId, result.tasks);
+  const target = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
+  const event = await recordTimelineEvent(incidentId, "responder.removed", actorId, {
+    userId,
+    name: target?.name ?? "Deleted user",
+  });
+  broadcastToIncident(incidentId, "responder:removed", { userId });
+  await removeUserFromIncidentRoom(incidentId, userId);
+
+  return { outcome: "removed" as const, event };
 }
 
 export async function addComment(incidentId: string, userId: string, body: string) {
@@ -220,7 +446,9 @@ export async function addDecision(
 export async function listIncidents(userId: string, role: string) {
   return prisma.incident.findMany({
     // Admins see everything; everyone else sees only incidents they belong to
-    where: role === "ADMIN" ? {} : { responders: { some: { userId } } },
+    where: role === "ADMIN"
+      ? {}
+      : { archivedAt: null, responders: { some: { userId, leftAt: null } } },
     orderBy: { createdAt: "desc" },
     include: {
       timelineEvents: {
@@ -228,6 +456,7 @@ export async function listIncidents(userId: string, role: string) {
         take: 10,
       },
       responders: {
+        where: { leftAt: null },
         include: { user: { select: { id: true, name: true, email: true } } },
       },
       tasks: true,

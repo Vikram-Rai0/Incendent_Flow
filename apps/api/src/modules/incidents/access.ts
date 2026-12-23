@@ -12,8 +12,8 @@ export async function canAccessIncident(
     if (role === "ADMIN") return true;
 
     // Everyone else must be on the responders list
-    const responder = await prisma.incidentResponder.findUnique({
-        where: { incidentId_userId: { incidentId, userId } },
+    const responder = await prisma.incidentResponder.findFirst({
+        where: { incidentId, userId, leftAt: null },
     });
 
     return responder !== null;

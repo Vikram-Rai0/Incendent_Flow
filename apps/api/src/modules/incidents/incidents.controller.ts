@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { IncidentStatus, Severity } from "@prisma/client";
+import { z } from "zod";
 import {
   createIncident,
   getIncident,
@@ -8,11 +9,66 @@ import {
   addDecision,
   listIncidents,
   createTask,
-  addResponder
+  addResponder,
+  updateAdminIncident,
+  setAdminIncidentArchived,
+  deleteAdminIncident,
 } from "./incidents.service";
 
 import { getIncidentSummary } from "./summary.service";
 
+const adminIncidentUpdateSchema = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  description: z.string().trim().min(1).max(10_000).optional(),
+  severity: z.enum(["SEV1", "SEV2", "SEV3", "SEV4"]).optional(),
+}).strict().refine((value) => Object.keys(value).length > 0, {
+  message: "At least one incident field must be provided",
+});
+
+const adminIncidentArchiveSchema = z.object({
+  archived: z.boolean(),
+}).strict();
+
+export async function updateAdminIncidentHandler(req: Request, res: Response) {
+  const parsed = adminIncidentUpdateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid incident update" });
+  }
+
+  const result = await updateAdminIncident(String(req.params.incidentId), req.user!.id, parsed.data);
+  if (result.outcome === "not_found") return res.status(404).json({ error: "Incident not found" });
+  if (result.outcome === "forbidden") {
+    return res.status(403).json({ error: "Only the admin who created this incident can edit it" });
+  }
+  if (result.outcome === "archived") {
+    return res.status(409).json({ error: "Restore this incident before editing it" });
+  }
+  return res.status(200).json({ incident: result.incident });
+}
+
+export async function setAdminIncidentArchivedHandler(req: Request, res: Response) {
+  const parsed = adminIncidentArchiveSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "archived must be a boolean" });
+
+  const result = await setAdminIncidentArchived(
+    String(req.params.incidentId),
+    req.user!.id,
+    parsed.data.archived,
+  );
+  if (result.outcome === "not_found") return res.status(404).json({ error: "Incident not found" });
+  return res.status(200).json({ incident: result.incident });
+}
+
+export async function deleteAdminIncidentHandler(req: Request, res: Response) {
+  const result = await deleteAdminIncident(String(req.params.incidentId));
+  if (result.outcome === "not_found") return res.status(404).json({ error: "Incident not found" });
+  if (result.outcome === "has_history") {
+    return res.status(409).json({
+      error: "This incident has response or timeline history and cannot be permanently deleted. Archive it instead.",
+    });
+  }
+  return res.status(200).json({ message: "Incident permanently deleted" });
+}
 
 export async function getSummaryHandler(req: Request, res: Response) {
   const summary = await getIncidentSummary(String(req.params.incidentId));
@@ -93,6 +149,12 @@ export async function addResponderHandler(req: Request, res: Response) {
 
   if (result.outcome === "user_not_found") {
     return res.status(404).json({ error: "No user with that email" });
+  }
+  if (result.outcome === "incident_not_found") {
+    return res.status(404).json({ error: "Incident not found" });
+  }
+  if (result.outcome === "archived_incident") {
+    return res.status(409).json({ error: "Archived incidents cannot accept new responders" });
   }
   if (result.outcome === "already_member") {
     return res.status(200).json({ message: "Already a responder" });
