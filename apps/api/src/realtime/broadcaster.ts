@@ -17,6 +17,25 @@ export function broadcastToIncident(incidentId: string, event: string, data: unk
   _io.to(`incident:${incidentId}`).emit(event, data);
 }
 
+export async function removeUserFromIncidentRoom(incidentId: string, userId: string) {
+  if (!_io) return;
+  const room = `incident:${incidentId}`;
+  const sockets = await _io.in(room).fetchSockets();
+  for (const socket of sockets) {
+    if (socket.data.userId === userId) {
+      socket.emit("incident:access_revoked", { incidentId });
+      await socket.leave(room);
+    }
+  }
+  _io.to(room).emit("presence:left", { userId });
+}
+
+export async function disconnectUserSockets(userId: string) {
+  if (!_io) return;
+  const sockets = await _io.in(notificationRoom(userId)).fetchSockets();
+  for (const socket of sockets) socket.disconnect(true);
+}
+
 export async function broadcastNotificationToIncident(
   incidentId: string,
   event: Pick<TimelineEvent, "id" | "actorId" | "type" | "createdAt">
@@ -30,13 +49,13 @@ export async function broadcastNotificationToIncident(
         select: {
           title: true,
           responders: {
-            where: { leftAt: null },
+            where: { leftAt: null, user: { disabledAt: null } },
             select: { userId: true },
           },
         },
       }),
       prisma.user.findMany({
-        where: { role: "ADMIN" },
+        where: { role: "ADMIN", disabledAt: null },
         select: { id: true },
       }),
     ]);

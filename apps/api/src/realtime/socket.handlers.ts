@@ -28,7 +28,7 @@ export function registerSocketHandlers(io: Server) {
 
       // Same tokenVersion check as the REST middleware
       const user = await prisma.user.findUnique({ where: { id: payload.userId } });
-      if (!user || user.tokenVersion !== payload.tokenVersion) {
+      if (!user || user.disabledAt || user.tokenVersion !== payload.tokenVersion) {
         return next(new Error("Session no longer valid"));
       }
 
