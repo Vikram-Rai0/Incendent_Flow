@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { incidentsApi, IncidentSummary } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
-import { PANEL } from "@/components/ui/kit";
+import { incidentStatusColorClass, PANEL } from "@/components/ui/kit";
 
 const PHASE_LABELS: Record<string, string> = {
   DETECTED: "Detected",
@@ -62,7 +62,7 @@ export function PostIncidentSummary({ incidentId, status }: { incidentId: string
   return (
     <div className="space-y-4">
       {summary.inProgress && (
-        <div role="status" className="rounded-md border border-sev3/40 bg-sev3/10 px-4 py-2.5 text-sm text-sev3">
+        <div role="status" className="alert alert-info">
           This incident is still in progress. The figures below are the story so far.
         </div>
       )}
@@ -101,11 +101,14 @@ export function PostIncidentSummary({ incidentId, status }: { incidentId: string
               const percent = totalPhaseMs > 0 ? (p.durationMs / totalPhaseMs) * 100 : 0;
               return (
                 <li key={p.status} className="grid grid-cols-[6.5rem_minmax(0,1fr)_4rem] items-center gap-3">
-                  <span className="truncate text-sm text-muted-foreground">
+                  <span className={`truncate text-sm status-text ${incidentStatusColorClass(p.status)}`}>
                     {PHASE_LABELS[p.status] ?? p.status}
                   </span>
                   <span className="h-2 overflow-hidden rounded-[2px] bg-elevated">
-                    <span className="block h-full rounded-[2px] bg-primary" style={{ width: `${percent}%` }} />
+                    <span
+                      className={`block h-full rounded-[2px] status-fill ${incidentStatusColorClass(p.status)}`}
+                      style={{ width: `${percent}%` }}
+                    />
                   </span>
                   <span className="tnum text-right font-mono text-xs text-foreground">
                     {formatDuration(p.durationMs)}

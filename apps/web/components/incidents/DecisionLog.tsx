@@ -4,7 +4,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown, Plus } from "lucide-react";
 import { Decision } from "@/lib/api";
 import { PANEL } from "@/components/ui/kit";
@@ -15,6 +15,7 @@ const SHOW_MORE_COUNT = 5;
 interface Props {
   decisions: Decision[];
   onLogDecision: (decisionText: string, reason: string) => Promise<void>;
+  highlightDecisionId?: string | null;
 }
 
 function formatTime(dateString: string) {
@@ -25,13 +26,40 @@ function formatTime(dateString: string) {
   });
 }
 
-export function DecisionLog({ decisions, onLogDecision }: Props) {
+export function DecisionLog({ decisions, onLogDecision, highlightDecisionId }: Props) {
   const [showForm, setShowForm] = useState(false);
   const [decisionText, setDecisionText] = useState("");
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(false);
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
+  const [highlightedDecisionId, setHighlightedDecisionId] = useState<string | null>(null);
   const visibleDecisions = decisions.slice(-visibleCount);
+  const highlightIndex = highlightDecisionId
+    ? decisions.findIndex((decision) => decision.id === highlightDecisionId)
+    : -1;
+
+  useEffect(() => {
+    if (!highlightDecisionId || highlightIndex < 0) return;
+
+    setVisibleCount((count) => Math.max(count, INITIAL_VISIBLE, decisions.length - highlightIndex));
+    setHighlightedDecisionId(highlightDecisionId);
+
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(`incident-decision-${highlightDecisionId}`)?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "center",
+      });
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [decisions.length, highlightDecisionId, highlightIndex]);
+
+  useEffect(() => {
+    if (!highlightedDecisionId) return;
+
+    const timeout = window.setTimeout(() => setHighlightedDecisionId(null), 1000);
+    return () => window.clearTimeout(timeout);
+  }, [highlightedDecisionId]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -56,7 +84,7 @@ export function DecisionLog({ decisions, onLogDecision }: Props) {
         <button
           onClick={() => setShowForm(!showForm)}
           aria-expanded={showForm}
-          className="shrink-0 text-sm font-medium text-primary hover:underline"
+          className="inline-flex min-h-11 shrink-0 items-center rounded-md px-2 text-sm font-medium text-primary hover:bg-accent hover:underline"
         >
           <span className="inline-flex items-center gap-1">
             <Plus className="h-4 w-4" aria-hidden />
@@ -107,7 +135,16 @@ export function DecisionLog({ decisions, onLogDecision }: Props) {
         <div className="flex h-96 flex-col">
           <ul className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
             {visibleDecisions.map((decision) => (
-              <li key={decision.id} className="spine spine-sev4 px-5 py-4" style={{ ["--spine" as string]: "var(--primary)" }}>
+              <li
+                key={decision.id}
+                id={`incident-decision-${decision.id}`}
+                className={`spine spine-sev4 px-5 py-4 ${
+                  highlightedDecisionId === decision.id
+                    ? "rounded-md bg-primary/10 ring-1 ring-inset ring-primary/40"
+                    : ""
+                }`}
+                style={{ ["--spine" as string]: "var(--primary)" }}
+              >
                 <div className="flex items-start justify-between gap-3">
                   <p className="text-sm font-semibold text-foreground">{decision.decisionText}</p>
                   <time
@@ -129,7 +166,7 @@ export function DecisionLog({ decisions, onLogDecision }: Props) {
             <button
               type="button"
               onClick={() => setVisibleCount((count) => Math.min(count + SHOW_MORE_COUNT, decisions.length))}
-              className="flex w-full shrink-0 items-center justify-center gap-1 border-t border-border bg-surface py-2 text-sm font-medium text-primary hover:bg-accent"
+              className="flex min-h-11 w-full shrink-0 items-center justify-center gap-1 border-t border-border bg-surface text-sm font-medium text-primary hover:bg-accent"
             >
               View more ({decisions.length - visibleCount} older)
               <ChevronDown className="h-4 w-4" aria-hidden />
