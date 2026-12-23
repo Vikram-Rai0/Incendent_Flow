@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LogIn, Plus } from "lucide-react";
 import {
   CAPABILITIES,
   ENGINEERING,
@@ -48,8 +47,12 @@ export default function LandingPage() {
 function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-hairline bg-background">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 sm:gap-6 sm:px-6">
-        <Link href="/" aria-label="IncidentFlow home" className="shrink-0">
+      <div className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-2 sm:gap-6 sm:px-6">
+        <Link
+          href="/"
+          aria-label="IncidentFlow home"
+          className="shrink-0"
+        >
           <Logo />
         </Link>
         <nav aria-label="On this page" className="hidden items-center gap-5 md:flex">
@@ -61,13 +64,11 @@ function Header() {
         </nav>
         <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
           <ThemeToggle />
-          <Link href="/login" aria-label="Sign in" className="btn btn-ghost btn-icon hidden min-[360px]:inline-flex sm:w-auto sm:px-3">
-            <LogIn className="h-4 w-4 sm:hidden" aria-hidden />
-            <span className="hidden sm:inline">Sign in</span>
+          <Link href="/login" className="btn btn-ghost hidden md:inline-flex">
+            Sign in
           </Link>
-          <Link href="/register" aria-label="Create workspace" className="btn btn-primary btn-icon sm:w-auto sm:px-3">
-            <Plus className="h-4 w-4 sm:hidden" aria-hidden />
-            <span className="hidden sm:inline">Create workspace</span>
+          <Link href="/register" className="btn btn-primary px-1.5 text-xs min-[360px]:px-3 min-[360px]:text-sm sm:w-auto sm:px-3">
+            Create workspace
           </Link>
         </div>
       </div>

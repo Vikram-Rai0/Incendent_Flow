@@ -1,74 +1,35 @@
 // components/ui/Themetoggle.tsx
-// Three-way theme control: Light, Dark, System.
+// Single light/dark mode toggle.
 // Works without a page reload and remembers the choice (see lib/theme.ts).
 
 "use client";
 
-import { useSyncExternalStore, type KeyboardEvent } from "react";
-import { Moon, Sun, type LucideIcon } from "lucide-react";
+import { useSyncExternalStore } from "react";
+import { Moon, Sun } from "lucide-react";
 import {
   getResolvedTheme,
   getServerResolvedTheme,
   setPreference,
   subscribe,
-  type ThemePreference,
 } from "@/lib/theme";
 
 export { THEME_KEY } from "@/lib/theme";
 
-const OPTIONS: { value: Exclude<ThemePreference, "system">; label: string; icon: LucideIcon }[] = [
-  { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
-];
-
 export function ThemeToggle({ className = "" }: { className?: string }) {
   const pref = useSyncExternalStore(subscribe, getResolvedTheme, getServerResolvedTheme);
-
-  // Radio-group keys: arrows move the selection and the focus together
-  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    const dir =
-      e.key === "ArrowRight" || e.key === "ArrowDown"
-        ? 1
-        : e.key === "ArrowLeft" || e.key === "ArrowUp"
-          ? -1
-          : 0;
-    if (!dir) return;
-    e.preventDefault();
-    const i = OPTIONS.findIndex((o) => o.value === pref);
-    const next = (i + dir + OPTIONS.length) % OPTIONS.length;
-    setPreference(OPTIONS[next].value);
-    e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
-  }
+  const nextTheme = pref === "dark" ? "light" : "dark";
+  const Icon = pref === "dark" ? Sun : Moon;
 
   return (
-    <div
-      role="radiogroup"
-      aria-label="Color theme"
-      onKeyDown={onKeyDown}
-      className={`inline-flex rounded-md border border-border bg-field p-0.5 ${className}`}
+    <button
+      type="button"
+      onClick={() => setPreference(nextTheme)}
+      aria-label={`Switch to ${nextTheme} mode`}
+      title={`Switch to ${nextTheme} mode`}
+      aria-pressed={pref === "dark"}
+      className={`btn btn-ghost h-10 w-10 min-h-10 rounded-full border border-border bg-field ${className}`}
     >
-      {OPTIONS.map(({ value, label, icon: Icon }) => {
-        const selected = pref === value;
-        return (
-          <button
-            key={value}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            aria-label={label}
-            title={label}
-            tabIndex={selected ? 0 : -1}
-            onClick={() => setPreference(value)}
-            className={`flex h-11 w-11 items-center justify-center rounded-md transition-colors ${
-              selected
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-accent hover:text-foreground"
-            }`}
-          >
-            <Icon className="h-3.5 w-3.5 pointer-coarse:h-4 pointer-coarse:w-4" aria-hidden />
-          </button>
-        );
-      })}
-    </div>
+      <Icon className="h-4 w-4" aria-hidden />
+    </button>
   );
 }

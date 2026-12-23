@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Bell, Check, Plus } from "lucide-react";
 import { incidentsApi, type Incident, type TimelineEvent } from "@/lib/api";
@@ -93,6 +93,7 @@ function notificationHref(notification: Notification) {
 
 export function NotificationMenu() {
   const { accessToken, user } = useAuth();
+  const menuRef = useRef<HTMLDivElement>(null);
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [liveNotifications, setLiveNotifications] = useState<Notification[]>([]);
   const [readState, setReadState] = useState<ReadNotificationState | null>(null);
@@ -165,6 +166,22 @@ export function NotificationMenu() {
     return () => window.clearInterval(interval);
   }, []);
 
+  useEffect(() => {
+    if (!open) return;
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) setOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
+
   const notifications = useMemo(() => {
     const combined = new Map(
       [...notificationsFrom(incidents, user?.id), ...liveNotifications].map((notification) => [
@@ -201,14 +218,14 @@ export function NotificationMenu() {
   }
 
   return (
-    <div className="relative">
+    <div ref={menuRef} className="relative">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}
         aria-expanded={open}
         aria-controls="notification-panel"
-        className="btn btn-ghost btn-sm btn-icon relative rounded-full"
+        className="btn btn-ghost h-10 w-10 min-h-10 relative rounded-full border border-border bg-field"
       >
         <Bell className="h-4 w-4" aria-hidden />
         <span className="sr-only" aria-live="polite">
@@ -228,15 +245,15 @@ export function NotificationMenu() {
         <section
           id="notification-panel"
           aria-label="Notifications"
-          className="absolute right-0 top-full z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-border bg-popover shadow-pop"
+          className="fixed left-3 right-3 top-[4.25rem] z-40 max-h-[calc(100dvh-5.25rem)] overflow-hidden rounded-xl border border-border bg-popover shadow-pop sm:absolute sm:left-auto sm:right-0 sm:top-full sm:w-[22rem] sm:max-h-none"
         >
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
-            <h2 className="text-sm font-semibold text-foreground">Notifications</h2>
+            <h2 className="text-base font-semibold text-foreground">Notifications</h2>
             <button
               type="button"
               onClick={markAllRead}
               disabled={unreadCount === 0}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground disabled:cursor-default disabled:opacity-50"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground disabled:cursor-default disabled:opacity-50"
             >
               <Check className="h-3.5 w-3.5" aria-hidden />
               Mark all read
@@ -250,7 +267,7 @@ export function NotificationMenu() {
           ) : notifications.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-muted-foreground">No recent incident activity.</p>
           ) : (
-            <ul className="max-h-[min(24rem,70vh)] divide-y divide-border overflow-y-auto">
+            <ul className="max-h-[calc(100dvh-10rem)] divide-y divide-border overflow-y-auto sm:max-h-[24rem]">
               {notifications.map((notification) => {
                 const unread = readStateLoaded && !readIds.includes(notification.id);
                 return (
