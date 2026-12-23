@@ -141,6 +141,28 @@ export const incidentsApi = {
         }),
 };
 
+export const adminIncidentsApi = {
+        update: (
+            id: string,
+            changes: { title?: string; description?: string; severity?: Incident["severity"] },
+        ) =>
+            request<{ incident: Incident }>(`/admin/incidents/${id}`, {
+                method: "PATCH",
+                body: JSON.stringify(changes),
+            }),
+
+        setArchived: (id: string, archived: boolean) =>
+            request<{ incident: Incident }>(`/admin/incidents/${id}/archive`, {
+                method: "PATCH",
+                body: JSON.stringify({ archived }),
+            }),
+
+        delete: (id: string) =>
+            request<{ message: string }>(`/admin/incidents/${id}`, {
+                method: "DELETE",
+            }),
+};
+
 export interface AdminUser {
     id: string;
     email: string;
@@ -154,9 +176,37 @@ export interface AdminUser {
     }[];
 }
 
+export type AdminUserSort = "name" | "role" | "status";
+export type AdminUserStatusFilter = "all" | "active" | "disabled";
+
+export interface AdminUsersQuery {
+    search: string;
+    role: User["role"] | "all";
+    status: AdminUserStatusFilter;
+    sort: AdminUserSort;
+    direction: "asc" | "desc";
+    page: number;
+}
+
+export interface AdminUsersPage {
+    users: AdminUser[];
+    total: number;
+    page: number;
+    pageSize: number;
+}
+
 export const adminUsersApi = {
-    list: () =>
-        request<{ users: AdminUser[] }>("/admin/users"),
+    list: (query: AdminUsersQuery) => {
+        const params = new URLSearchParams({
+            page: String(query.page),
+            sort: query.sort,
+            direction: query.direction,
+        });
+        if (query.search) params.set("search", query.search);
+        if (query.role !== "all") params.set("role", query.role);
+        if (query.status !== "all") params.set("status", query.status);
+        return request<AdminUsersPage>(`/admin/users?${params.toString()}`);
+    },
 
     update: (
         id: string,
@@ -241,6 +291,7 @@ export interface Incident {
     createdBy: string;
     createdAt: string;
     resolvedAt: string | null;
+    archivedAt: string | null;
     tasks: Task[];
     comments: Comment[];
     decisions: Decision[];

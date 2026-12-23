@@ -32,6 +32,10 @@ export const STATUS_LABELS: Record<IncidentStatus, string> = {
   CLOSED: "Closed",
 };
 
+export function isIncidentStatus(status: string): status is IncidentStatus {
+  return Object.prototype.hasOwnProperty.call(STATUS_LABELS, status);
+}
+
 const VALID_TRANSITIONS: Record<IncidentStatus, IncidentStatus[]> = {
   DETECTED: ["ACKNOWLEDGED"],
   ACKNOWLEDGED: ["INVESTIGATING"],
