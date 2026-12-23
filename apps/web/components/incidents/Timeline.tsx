@@ -1,18 +1,25 @@
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { TimelineEvent } from "@/lib/api";
-import { PANEL } from "@/components/ui/kit";
+import { incidentStatusColorClass, PANEL } from "@/components/ui/kit";
+import { isIncidentStatus, STATUS_LABELS } from "@/lib/statemachine";
 
 const INITIAL_VISIBLE = 12;
 const SHOW_MORE_COUNT = 5;
 
 export const EVENT_LABELS: Record<string, string> = {
   "incident.created": "Incident created",
+  "incident.updated": "Incident updated",
   "incident.status_changed": "Status changed",
+  "incident.archived": "Incident archived",
+  "incident.restored": "Incident restored",
   "responder.joined": "Responder joined",
   "responder.added": "Responder added",
+  "responder.removed": "Responder removed",
   "task.created": "Task created",
   "task.claimed": "Task claimed",
+  "task.unclaimed": "Task unclaimed",
   "task.completed": "Task completed",
   "decision.created": "Decision logged",
   "comment.created": "Comment posted",
@@ -27,26 +34,48 @@ function formatTime(dateString: string) {
 }
 
 // The extra detail line shown under an event, depending on its type
-function detailOf(event: TimelineEvent): string | null {
+function detailOf(event: TimelineEvent): ReactNode | null {
   const p = event.payload;
   if (!p) return null;
 
   switch (event.type) {
     case "incident.created":
       return p.title ? String(p.title) : null;
-    case "incident.status_changed":
-      return p.note ? `${p.from} → ${p.to}: ${p.note}` : `${p.from} → ${p.to}`;
+    case "incident.status_changed": {
+      const from = typeof p.from === "string" ? p.from : "Unknown";
+      const to = typeof p.to === "string" ? p.to : "Unknown";
+      return (
+        <>
+          <StatusText status={from} /> → <StatusText status={to} />
+          {p.note ? `: ${String(p.note)}` : null}
+        </>
+      );
+    }
     case "responder.added":
       // actor = who added them, payload.name = who was added
       return p.name ? `Added ${p.name}` : null;
+    case "responder.removed":
+      return p.name ? `Removed ${p.name}` : null;
     case "task.created":
     case "task.claimed":
+    case "task.unclaimed":
       return p.title ? String(p.title) : null;
     case "decision.created":
       return p.decisionText ? String(p.decisionText) : null;
     default:
       return null;
   }
+}
+
+function StatusText({ status }: { status: string }) {
+  if (!isIncidentStatus(status)) {
+    return <span className="text-muted-foreground">{status}</span>;
+  }
+  return (
+    <span className={`status-text ${incidentStatusColorClass(status)}`}>
+      {STATUS_LABELS[status]}
+    </span>
+  );
 }
 
 interface Props {
@@ -113,7 +142,7 @@ export function Timeline({ events }: Props) {
             <button
               type="button"
               onClick={() => setVisibleCount((count) => Math.min(count + SHOW_MORE_COUNT, events.length))}
-              className="mt-3 flex w-full shrink-0 items-center justify-center gap-1 border-t border-border bg-surface py-2 text-sm font-medium text-primary hover:bg-accent"
+              className="mt-3 flex min-h-11 w-full shrink-0 items-center justify-center gap-1 border-t border-border bg-surface text-sm font-medium text-primary hover:bg-accent"
             >
               View more ({events.length - visibleCount} older)
               <ChevronDown className="h-4 w-4" aria-hidden />

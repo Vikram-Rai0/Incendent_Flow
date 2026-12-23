@@ -16,6 +16,7 @@ interface Props {
   comments: Comment[];
   currentUserId: string | undefined;
   onPostComment: (body: string) => Promise<void>;
+  highlightCommentId?: string | null;
 }
 
 function formatTime(dateString: string) {
@@ -26,17 +27,45 @@ function formatTime(dateString: string) {
   });
 }
 
-export function CommentThread({ comments, currentUserId, onPostComment }: Props) {
+export function CommentThread({ comments, currentUserId, onPostComment, highlightCommentId }: Props) {
   const [body, setBody] = useState("");
   const [loading, setLoading] = useState(false);
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
+  const [highlightedCommentId, setHighlightedCommentId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const visibleComments = comments.slice(-visibleCount);
+  const highlightIndex = highlightCommentId
+    ? comments.findIndex((comment) => comment.id === highlightCommentId)
+    : -1;
 
   // Auto-scroll to bottom when new comments arrive
   useEffect(() => {
+    if (highlightCommentId) return;
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [comments.length]);
+  }, [comments.length, highlightCommentId]);
+
+  useEffect(() => {
+    if (!highlightCommentId || highlightIndex < 0) return;
+
+    setVisibleCount((count) => Math.max(count, INITIAL_VISIBLE, comments.length - highlightIndex));
+    setHighlightedCommentId(highlightCommentId);
+
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(`incident-comment-${highlightCommentId}`)?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "center",
+      });
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [comments.length, highlightCommentId, highlightIndex]);
+
+  useEffect(() => {
+    if (!highlightedCommentId) return;
+
+    const timeout = window.setTimeout(() => setHighlightedCommentId(null), 1000);
+    return () => window.clearTimeout(timeout);
+  }, [highlightedCommentId]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -60,7 +89,7 @@ export function CommentThread({ comments, currentUserId, onPostComment }: Props)
   }
 
   return (
-    <section aria-labelledby="discussion-title">
+    <section id="incident-discussion" aria-labelledby="discussion-title">
       <PanelHeader title="Discussion" count={comments.length} />
       <h2 id="discussion-title" className="sr-only">
         Discussion
@@ -84,7 +113,15 @@ export function CommentThread({ comments, currentUserId, onPostComment }: Props)
                 const name = comment.author?.name ?? (isMe ? "You" : `${comment.userId.slice(0, 8)}…`);
 
                 return (
-                  <div key={comment.id} className="flex gap-3">
+                  <div
+                    key={comment.id}
+                    id={`incident-comment-${comment.id}`}
+                    className={`flex gap-3 ${
+                      highlightedCommentId === comment.id
+                        ? "rounded-md bg-primary/10 ring-1 ring-inset ring-primary/40"
+                        : ""
+                    }`}
+                  >
                     <Avatar name={name} size="sm" />
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
@@ -118,7 +155,7 @@ export function CommentThread({ comments, currentUserId, onPostComment }: Props)
             <button
               type="button"
               onClick={() => setVisibleCount((count) => Math.min(count + SHOW_MORE_COUNT, comments.length))}
-              className="flex w-full shrink-0 items-center justify-center gap-1 border-t border-border bg-surface py-2 text-sm font-medium text-primary hover:bg-accent"
+              className="flex min-h-11 w-full shrink-0 items-center justify-center gap-1 border-t border-border bg-surface text-sm font-medium text-primary hover:bg-accent"
             >
               View more ({comments.length - visibleCount} older)
               <ChevronDown className="h-4 w-4" aria-hidden />
