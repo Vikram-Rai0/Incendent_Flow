@@ -10,7 +10,13 @@ export const metadata: Metadata = {
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={<p role="status" className="p-8 text-center text-sm text-muted-foreground">Loading reset form...</p>}>
+    <Suspense fallback={
+      <div role="status" className="flex min-h-screen items-center justify-center bg-background px-6">
+        <p className="animate-enter rounded-xl border border-border bg-surface px-5 py-4 text-sm font-medium text-foreground shadow-soft">
+          Loading reset form...
+        </p>
+      </div>
+    }>
       <ResetPasswordForm />
     </Suspense>
   );
