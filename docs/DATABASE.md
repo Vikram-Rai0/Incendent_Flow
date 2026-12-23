@@ -89,61 +89,69 @@ erDiagram
 
 ## Enums
 
-| Enum | Values |
-|---|---|
-| `Role` | `ADMIN`, `RESPONDER` |
+| Enum             | Values                                                                                        |
+| ---------------- | --------------------------------------------------------------------------------------------- |
+| `Role`           | `ADMIN`, `RESPONDER`                                                                          |
 | `IncidentStatus` | `DETECTED`, `ACKNOWLEDGED`, `INVESTIGATING`, `IDENTIFIED`, `MITIGATING`, `RESOLVED`, `CLOSED` |
-| `Severity` | `SEV1`, `SEV2`, `SEV3`, `SEV4` |
-| `TaskStatus` | `UNCLAIMED`, `CLAIMED`, `COMPLETED` |
+| `Severity`       | `SEV1`, `SEV2`, `SEV3`, `SEV4`                                                                |
+| `TaskStatus`     | `UNCLAIMED`, `CLAIMED`, `COMPLETED`                                                           |
 
 ## Models
 
 ### User
+
 An account. `email` is unique. `passwordHash` is a bcrypt hash and is never returned by the API. `tokenVersion` starts at 0 and is incremented on logout and on a completed password reset; tokens carrying an older value are rejected.
 
 ### PasswordResetToken
+
 A single-use password reset. `tokenHash` is the SHA-256 hex of the emailed token. `expiresAt` is 30 minutes after it is issued. `usedAt` is set when the token is spent, and when a newer reset is issued or the password is changed. The raw token is not stored.
 
 The `20261217180000_password_reset_token` migration creates this table, its unique token-hash index, the user lookup index, and a cascading foreign key to `User`.
 
 ### Incident
+
 The central record. `status` defaults to `DETECTED` and only changes through the state machine. `commanderId` is nullable (nothing assigns it yet). `createdBy` is the creator's user id. `resolvedAt` and `resolutionNote` are set when the incident is resolved.
 
 ### IncidentResponder
+
 Who has access to an incident. The primary key is `(incidentId, userId)`, so a user can be added once. Presence (who is online right now) is **not** stored here. `leftAt` exists but nothing sets it yet.
 
 ### Task
+
 An investigation task. `status` moves `UNCLAIMED`, `CLAIMED`, `COMPLETED`. `claimedBy`, `claimedAt` and `completedAt` are set by the claim and complete operations. `version` is incremented on every claim or completion.
 
 ### Comment
+
 A message in the incident discussion (`userId` is the author).
 
 ### Decision
+
 A logged decision with its reason (`madeBy` is the user id). `status` is a free string that defaults to `APPROVED`.
 
 ### TimelineEvent
+
 An append-only history entry. `type` is a string and `payload` is JSON whose shape depends on the type. `actorId` is nullable (an event without a person). Written only by the server.
 
-| `type` | Typical `payload` |
-|---|---|
-| `incident.created` | `{ title, severity }` |
-| `incident.status_changed` | `{ from, to }` plus `note` when resolving |
-| `responder.added` | `{ userId, name }` |
-| `task.created` | `{ title }` |
-| `task.claimed`, `task.completed` | `{ taskId, title }` |
-| `decision.created` | `{ decisionText }` |
+| `type`                           | Typical `payload`                         |
+| -------------------------------- | ----------------------------------------- |
+| `incident.created`               | `{ title, severity }`                     |
+| `incident.status_changed`        | `{ from, to }` plus `note` when resolving |
+| `responder.added`                | `{ userId, name }`                        |
+| `task.created`                   | `{ title }`                               |
+| `task.claimed`, `task.completed` | `{ taskId, title }`                       |
+| `decision.created`               | `{ decisionText }`                        |
 
 ## Relationships
 
 Real foreign keys (enforced by the database):
 
-| From | To | Notes |
-|---|---|---|
-| `IncidentResponder.incidentId` | `Incident.id` | |
-| `IncidentResponder.userId` | `User.id` | |
-| `Task.incidentId`, `Comment.incidentId`, `Decision.incidentId`, `TimelineEvent.incidentId` | `Incident.id` | |
-| `TimelineEvent.actorId` | `User.id` | optional |
-| `PasswordResetToken.userId` | `User.id` | cascade delete |
+| From                                                                                       | To            | Notes          |
+| ------------------------------------------------------------------------------------------ | ------------- | -------------- |
+| `IncidentResponder.incidentId`                                                             | `Incident.id` |                |
+| `IncidentResponder.userId`                                                                 | `User.id`     |                |
+| `Task.incidentId`, `Comment.incidentId`, `Decision.incidentId`, `TimelineEvent.incidentId` | `Incident.id` |                |
+| `TimelineEvent.actorId`                                                                    | `User.id`     | optional       |
+| `PasswordResetToken.userId`                                                                | `User.id`     | cascade delete |
 
 Plain string references (no foreign key; the services check them and the API resolves names with a batched lookup):
 
@@ -153,12 +161,12 @@ Plain string references (no foreign key; the services check them and the API res
 
 Beyond the primary keys and the unique `User.email`:
 
-| Index | Speeds up |
-|---|---|
-| `Task(incidentId)`, `Comment(incidentId)`, `Decision(incidentId)` | Loading one incident's rows |
-| `TimelineEvent(incidentId, createdAt)` | The ordered timeline |
-| `PasswordResetToken.tokenHash` unique, `(userId)` | Lookup and cleanup of reset links |
-| `IncidentResponder(userId)` | Listing the incidents a user belongs to |
+| Index                                                             | Speeds up                               |
+| ----------------------------------------------------------------- | --------------------------------------- |
+| `Task(incidentId)`, `Comment(incidentId)`, `Decision(incidentId)` | Loading one incident's rows             |
+| `TimelineEvent(incidentId, createdAt)`                            | The ordered timeline                    |
+| `PasswordResetToken.tokenHash` unique, `(userId)`                 | Lookup and cleanup of reset links       |
+| `IncidentResponder(userId)`                                       | Listing the incidents a user belongs to |
 
 ## Derived data (not stored)
 

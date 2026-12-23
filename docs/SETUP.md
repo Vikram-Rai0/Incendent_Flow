@@ -82,6 +82,7 @@ npx prisma generate
 ```
 
 `migrate deploy` applies the migrations in `apps/api/prisma/migrations/`. Use `npx prisma migrate dev --name <change>` instead when you are changing the schema.
+Run `npx prisma migrate deploy` after pulling schema changes before starting the API.
 
 Optional demo data:
 

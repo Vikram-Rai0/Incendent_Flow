@@ -46,7 +46,7 @@ Errors from the auth middleware: `Missing or invalid Authorization header`, `Inv
 | POST | `/incidents/:incidentId/tasks` | bearer, member | Create a task |
 | POST | `/tasks/:taskId/claim` | bearer, member | Claim a task |
 | POST | `/tasks/:taskId/complete` | bearer, member | Complete your task |
-| GET | `/admin/users` | bearer, admin | List users, roles, status, and active incident assignments |
+| GET | `/admin/users` | bearer, admin | Search, filter, sort, and paginate users |
 | PATCH | `/admin/users/:userId` | bearer, admin | Edit a user's name/email/role or enable/disable the account |
 | DELETE | `/admin/users/:userId` | bearer, admin | Delete an account and its incident assignments (requires password confirmation) |
 | POST | `/admin/users/:userId/incidents` | bearer, admin | Assign a user to an incident |
@@ -125,6 +125,21 @@ Errors: **401** `No refresh token` or `Invalid or expired refresh token` (includ
 
 All `/admin/*` routes require an active admin account. User listings omit credentials and include each user's current incident assignments. Role changes, disabling an account, and deletion revoke that user's access tokens and disconnect their live sockets. Admins cannot disable, delete, or demote themselves, and the last active admin cannot be disabled, deleted, or demoted.
 
+`GET /admin/users` accepts only these query parameters:
+
+| Parameter | Values | Default |
+| --- | --- | --- |
+| `search` | Name/email substring, up to 200 characters | Empty |
+| `role` | `ADMIN`, `RESPONDER` | All roles |
+| `status` | `active`, `disabled` | All statuses |
+| `sort` | `name`, `role`, `status` | `name` |
+| `direction` | `asc`, `desc` | `asc` |
+| `page` | Positive integer, maximum 1,000,000 | `1` |
+
+Search is case-insensitive and matches name or email. Pages contain 15 users; the sortable fields are allow-listed and ties are consistently ordered by user ID. Out-of-range pages are clamped to the last available page (or page 1 when no users match). Invalid or unknown query parameters return **400**.
+
+**200** returns `{ "users": [ ... ], "total": 42, "page": 1, "pageSize": 15 }`. Each user includes their active incident assignments.
+
 `PATCH /admin/users/:userId` accepts any non-empty subset of:
 
 ```json
@@ -146,6 +161,16 @@ To assign a user, `POST /admin/users/:userId/incidents` accepts `{ "incidentId":
 `PATCH /admin/settings/profile` accepts `{ "name": "Alex", "email": "alex@example.com" }` and returns the updated safe user object. A duplicate email returns **409**.
 
 `PATCH /admin/settings/password` accepts `{ "currentPassword": "...", "newPassword": "..." }`. The new password must be at least 8 characters and differ from the current password. A successful response contains a new access token and safe user object, and rotates the refresh cookie; all other existing tokens are revoked. Wrong current password returns **403**.
+
+### Admin incident actions
+
+The admin incident routes require an active admin. Admin incident listings include archived incidents; responder listings omit archived incidents.
+
+`PATCH /admin/incidents/:incidentId` accepts a non-empty subset of `{ "title": "...", "description": "...", "severity": "SEV1" }`. Only the admin who created the incident can edit it. Archived incidents must be restored before editing. Successful edits are recorded in the incident timeline.
+
+`PATCH /admin/incidents/:incidentId/archive` accepts `{ "archived": true }` to archive or `{ "archived": false }` to restore. Archive/restore actions are recorded in the timeline. Archived incidents are omitted from responder lists and cannot accept new responders.
+
+`DELETE /admin/incidents/:incidentId` permanently deletes an incident only when it has no tasks, responders, comments, decisions, or timeline events. Otherwise it returns **409** and recommends archiving, preserving incident history and foreign-key relations.
 
 ### POST /auth/logout
 Bearer required. Increments the user's `tokenVersion` (all existing tokens stop working) and clears the cookie.
