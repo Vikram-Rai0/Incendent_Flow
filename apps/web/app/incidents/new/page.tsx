@@ -45,7 +45,7 @@ export default function NewIncidentPage() {
       <button
         type="button"
         onClick={() => router.back()}
-        className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        className="mb-4 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden />
         Back
@@ -102,7 +102,7 @@ export default function NewIncidentPage() {
                 <label
                   key={value}
                   className={`${s.spine} flex cursor-pointer items-center gap-3 rounded-md border p-3 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${
-                    selected ? "border-foreground bg-elevated" : "border-border bg-field hover:bg-elevated"
+                    selected ? "border-primary bg-primary/10" : "border-border bg-surface hover:bg-elevated"
                   }`}
                 >
                   <input
@@ -116,10 +116,10 @@ export default function NewIncidentPage() {
                   <span
                     aria-hidden
                     className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${
-                      selected ? "border-foreground" : "border-input"
+                      selected ? "border-primary" : "border-input"
                     }`}
                   >
-                    {selected && <span className="h-1.5 w-1.5 rounded-full bg-foreground" />}
+                    {selected && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
                   </span>
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold text-foreground">
