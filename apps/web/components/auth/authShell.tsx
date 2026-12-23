@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Logo } from "@/components/ui/kit";
+import { incidentStatusColorClass, Logo } from "@/components/ui/kit";
 import { ThemeToggle } from "@/components/ui/Themetoggle";
 import { STATUS_LABELS, STATUS_ORDER } from "@/lib/statemachine";
 
@@ -12,19 +12,19 @@ interface AuthShellProps {
 }
 
 export default function AuthShell({ title, subtitle, activeTab, children }: AuthShellProps) {
-  const tabBase = "flex h-9 flex-1 items-center justify-center rounded-[3px] text-sm font-medium transition-colors";
+  const tabBase = "flex min-h-11 flex-1 items-center justify-center rounded-md text-sm font-medium transition-colors";
 
   return (
     <div className="grid min-h-screen bg-background text-foreground lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
       {/* Brand panel: the incident lifecycle is the whole story */}
-      <aside className="hidden flex-col justify-between border-r border-border bg-sidebar p-10 lg:flex">
-        <Link href="/" aria-label="IncidentFlow home">
+      <aside className="hidden flex-col justify-between border-r border-sidebar-border bg-sidebar p-10 text-sidebar-foreground lg:flex">
+        <Link href="/" aria-label="IncidentFlow home" className="[&>span>span:last-child]:text-sidebar-foreground">
           <Logo />
         </Link>
 
         <div className="max-w-md">
           <h2 className="text-3xl font-semibold leading-tight">Calm coordination when production is on fire.</h2>
-          <p className="mt-3 text-base leading-relaxed text-muted-foreground">
+          <p className="mt-3 text-base leading-relaxed text-sidebar-muted">
             Live responder presence, claimed tasks and a shared timeline, so everyone knows who is doing what.
           </p>
 
@@ -33,16 +33,16 @@ export default function AuthShell({ title, subtitle, activeTab, children }: Auth
               <li key={s} className="flex items-center gap-4 text-sm">
                 <span
                   aria-hidden
-                  className="h-1.5 rounded-[2px] bg-foreground/70"
+                  className={`h-1.5 rounded-[2px] status-fill-on-dark ${incidentStatusColorClass(s)}`}
                   style={{ width: `${(i + 1) * 12 + 12}px` }}
                 />
-                <span className="text-foreground">{STATUS_LABELS[s]}</span>
+                <span className="text-sidebar-foreground">{STATUS_LABELS[s]}</span>
               </li>
             ))}
           </ol>
         </div>
 
-        <p className="text-sm text-muted-foreground">One legal step at a time, enforced by the server.</p>
+        <p className="text-sm text-sidebar-muted">One legal step at a time, enforced by the server.</p>
       </aside>
 
       {/* Sign in / register panel */}
@@ -55,7 +55,7 @@ export default function AuthShell({ title, subtitle, activeTab, children }: Auth
         </div>
 
         <div className="flex flex-1 items-center justify-center py-8">
-          <div className="w-full max-w-sm">
+          <div className="w-full max-w-sm rounded-xl border border-border bg-surface p-6 shadow-soft sm:p-8">
             <h1 className="text-2xl font-semibold">{title}</h1>
             <p className="mt-1.5 text-sm text-muted-foreground">{subtitle}</p>
 
@@ -64,14 +64,14 @@ export default function AuthShell({ title, subtitle, activeTab, children }: Auth
                 <Link
                   href="/login"
                   aria-current={activeTab === "signin" ? "page" : undefined}
-                  className={`${tabBase} ${activeTab === "signin" ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
+                  className={`${tabBase} ${activeTab === "signin" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}
                 >
                   Sign in
                 </Link>
                 <Link
                   href="/register"
                   aria-current={activeTab === "signup" ? "page" : undefined}
-                  className={`${tabBase} ${activeTab === "signup" ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
+                  className={`${tabBase} ${activeTab === "signup" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}
                 >
                   Sign up
                 </Link>
@@ -90,7 +90,7 @@ export const inputClass = "field";
 
 export const labelClass = "text-sm font-medium text-foreground";
 
-export const primaryButtonClass = "btn btn-primary w-full min-h-10";
+export const primaryButtonClass = "btn btn-primary w-full";
 
 export const errorBoxClass =
   "mt-5 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive";
