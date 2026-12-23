@@ -22,7 +22,7 @@ function readStored(): ThemePreference {
   } catch {
     // storage can be blocked (private mode); fall through to system
   }
-  return "system";
+  return "light";
 }
 
 // Puts the class and color-scheme on <html> for the given preference
@@ -85,4 +85,4 @@ export function subscribe(onChange: () => void) {
   };
 }
 
-export const getServerPreference = (): ThemePreference => "system";
+export const getServerPreference = (): ThemePreference => "light";

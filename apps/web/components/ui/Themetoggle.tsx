@@ -59,9 +59,9 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
             title={label}
             tabIndex={selected ? 0 : -1}
             onClick={() => setPreference(value)}
-            className={`flex h-7 w-7 items-center justify-center rounded-[3px] transition-colors pointer-coarse:h-11 pointer-coarse:w-11 ${
+            className={`flex h-11 w-11 items-center justify-center rounded-md transition-colors ${
               selected
-                ? "bg-foreground text-background"
+                ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:bg-accent hover:text-foreground"
             }`}
           >
