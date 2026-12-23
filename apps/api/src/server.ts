@@ -35,7 +35,10 @@ import {
   addDecisionHandler,
   listIncidentsHandler,
   createTaskHandler,
-  addResponderHandler
+  addResponderHandler,
+  updateAdminIncidentHandler,
+  setAdminIncidentArchivedHandler,
+  deleteAdminIncidentHandler,
 } from "./modules/incidents/incidents.controller";
 import { registerSocketHandlers } from "./realtime/socket.handlers";
 import { initBroadcaster } from "./realtime/broadcaster";
@@ -96,6 +99,9 @@ app.post("/admin/users/:userId/incidents", requireAuth, requireAdmin, assignUser
 app.delete("/admin/users/:userId/incidents/:incidentId", requireAuth, requireAdmin, removeUserFromIncidentHandler);
 app.patch("/admin/settings/profile", requireAuth, requireAdmin, updateAdminProfileHandler);
 app.patch("/admin/settings/password", requireAuth, requireAdmin, adminReauthLimiter, changeAdminPasswordHandler);
+app.patch("/admin/incidents/:incidentId", requireAuth, requireAdmin, updateAdminIncidentHandler);
+app.patch("/admin/incidents/:incidentId/archive", requireAuth, requireAdmin, setAdminIncidentArchivedHandler);
+app.delete("/admin/incidents/:incidentId", requireAuth, requireAdmin, adminReauthLimiter, deleteAdminIncidentHandler);
 
 app.get("/incidents", requireAuth, listIncidentsHandler);
 app.post("/incidents", requireAuth, createIncidentHandler);
