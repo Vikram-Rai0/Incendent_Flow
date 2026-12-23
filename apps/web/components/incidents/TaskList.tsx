@@ -5,11 +5,12 @@
 
 import { useState } from "react";
 import { Check, Plus } from "lucide-react";
-import { Task, ClaimResult } from "@/lib/api";
+import { ClaimResult, Responder, Task } from "@/lib/api";
 import { PANEL, PanelHeader } from "@/components/ui/kit";
 
 interface Props {
   tasks: Task[];
+  responders: Responder[];
   currentUserId: string | undefined;
   onClaimTask: (taskId: string) => Promise<ClaimResult>;
   onCompleteTask: (taskId: string) => Promise<void>;
@@ -27,7 +28,15 @@ function timeAgo(dateString: string | null) {
   return `${Math.floor(mins / 60)}h ago`;
 }
 
-export function TaskList({ tasks, currentUserId, onClaimTask, onCompleteTask, onCreateTask }: Props) {
+function taskOwnerName(task: Task, responders: Responder[]) {
+  return (
+    task.claimer?.name ??
+    responders.find((responder) => responder.userId === task.claimedBy)?.user.name ??
+    "Unknown responder"
+  );
+}
+
+export function TaskList({ tasks, responders, currentUserId, onClaimTask, onCompleteTask, onCreateTask }: Props) {
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [adding, setAdding] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -67,7 +76,7 @@ export function TaskList({ tasks, currentUserId, onClaimTask, onCompleteTask, on
           <button
             onClick={() => setShowForm(!showForm)}
             aria-expanded={showForm}
-            className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+            className="inline-flex min-h-11 items-center gap-1 rounded-md px-2 font-medium text-primary hover:bg-accent hover:underline"
           >
             <Plus className="h-4 w-4" aria-hidden />
             Add task
@@ -110,6 +119,7 @@ export function TaskList({ tasks, currentUserId, onClaimTask, onCompleteTask, on
               <TaskCard
                 key={task.id}
                 task={task}
+                responders={responders}
                 currentUserId={currentUserId}
                 onClaim={onClaimTask}
                 onComplete={onCompleteTask}
@@ -124,11 +134,13 @@ export function TaskList({ tasks, currentUserId, onClaimTask, onCompleteTask, on
 
 function TaskCard({
   task,
+  responders,
   currentUserId,
   onClaim,
   onComplete,
 }: {
   task: Task;
+  responders: Responder[];
   currentUserId: string | undefined;
   onClaim: Props["onClaimTask"];
   onComplete: Props["onCompleteTask"];
@@ -142,7 +154,7 @@ function TaskCard({
   const isClaimed = task.status === "CLAIMED";
   const isDone = task.status === "COMPLETED";
   const isMine = task.claimedBy === currentUserId;
-  const ownerName = task.claimer?.name ?? "Someone";
+  const ownerName = taskOwnerName(task, responders);
 
   async function handleClaim() {
     setBusy(true);
@@ -151,7 +163,7 @@ function TaskCard({
       const result = await onClaim(task.id);
       if (result.outcome === "conflict") {
         setConflict({
-          name: result.task.claimer?.name ?? "Someone",
+          name: taskOwnerName(result.task, responders),
           claimedAt: result.task.claimedAt,
         });
       }
@@ -220,7 +232,7 @@ function TaskCard({
       {conflict && (
         <div
           role="status"
-          className="mx-4 mb-3 ml-12 rounded-md border border-sev2/40 bg-sev2/10 px-3 py-2 text-xs text-sev2"
+          className="mx-4 mb-3 ml-12 rounded-md border border-primary/30 bg-primary/10 px-3 py-2 text-xs text-foreground"
         >
           <strong className="font-semibold">Task already claimed</strong>
           <br />

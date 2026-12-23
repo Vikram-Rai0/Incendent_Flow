@@ -24,12 +24,12 @@ export function PresenceBar({ responders, onlineUsers, currentUserId }: Props) {
       <div className="flex -space-x-1.5" aria-hidden>
         {online.slice(0, 5).map((r) => (
           <span key={r.userId} className="rounded-md ring-2 ring-background">
-            <Avatar name={r.user?.name} size="sm" />
+            <Avatar name={r.user?.name} size="sm" online />
           </span>
         ))}
       </div>
       <p className="tnum text-sm text-muted-foreground">
-        <span className="font-medium text-foreground">{online.length}</span> of {responders.length} responders
+        <span className="font-medium text-ok">{online.length}</span> of {responders.length} responders
         online
       </p>
     </div>

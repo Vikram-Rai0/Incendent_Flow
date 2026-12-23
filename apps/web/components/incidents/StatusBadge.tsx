@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronRight, MoreHorizontal } from "lucide-react";
 import { Incident } from "@/lib/api";
+import { incidentStatusColorClass } from "@/components/ui/kit";
 import {
   getAllowedTransitions,
   IncidentStatus,
@@ -18,19 +19,20 @@ function isBackward(from: IncidentStatus, to: IncidentStatus) {
   return STATUS_ORDER.indexOf(to) < STATUS_ORDER.indexOf(from);
 }
 
-const isFinished = (status: string) => status === "RESOLVED" || status === "CLOSED";
-
-// Compact status: the label plus seven ticks showing how far along it is.
-// Color is not used to tell phases apart. Position in the lifecycle does that.
+// Compact status: the label plus seven color-coded ticks showing lifecycle progress.
 export function StatusPill({ status }: { status: Incident["status"] }) {
   const index = STATUS_ORDER.indexOf(status);
-  const tickColor = isFinished(status) ? "bg-ok" : "bg-primary";
   return (
-    <span className="badge gap-2 border-border bg-surface text-foreground">
+    <span className={`badge badge-status gap-2 ${incidentStatusColorClass(status)}`}>
       {STATUS_LABELS[status] ?? status}
       <span aria-hidden className="flex gap-px">
         {STATUS_ORDER.map((s, i) => (
-          <span key={s} className={`h-2.5 w-[3px] rounded-[1px] ${i <= index ? tickColor : "bg-border"}`} />
+          <span
+            key={s}
+            className={`h-2.5 w-[3px] rounded-[1px] ${
+              i <= index ? `status-fill ${incidentStatusColorClass(s)}` : "bg-border"
+            }`}
+          />
         ))}
       </span>
     </span>
@@ -40,7 +42,6 @@ export function StatusPill({ status }: { status: Incident["status"] }) {
 // The signature element of the room: the whole lifecycle as one rail.
 export function StatusRail({ status }: { status: Incident["status"] }) {
   const index = STATUS_ORDER.indexOf(status);
-  const done = isFinished(status);
   return (
     <div>
       <ol className="flex gap-1" aria-label="Incident lifecycle">
@@ -55,13 +56,7 @@ export function StatusRail({ status }: { status: Incident["status"] }) {
             >
               <span
                 className={`block h-1.5 rounded-[2px] ${
-                  current
-                    ? done
-                      ? "bg-ok"
-                      : "bg-primary"
-                    : passed
-                      ? "bg-foreground/70"
-                      : "bg-border"
+                  current || passed ? `status-fill ${incidentStatusColorClass(s)}` : "bg-border"
                 }`}
               />
               {/* Hidden labels stay available to screen readers on small screens */}
@@ -213,7 +208,7 @@ export function StatusActions({ status, onTransition }: ActionsProps) {
           onClick={() => choose(next)}
           disabled={loading}
           aria-busy={loading}
-          className="btn btn-primary"
+          className={`btn btn-status ${incidentStatusColorClass(next)}`}
         >
           {`Move to ${STATUS_LABELS[next]}`}
           <ChevronRight className="h-4 w-4" aria-hidden />
@@ -245,7 +240,7 @@ export function StatusActions({ status, onTransition }: ActionsProps) {
               role="menu"
               aria-label="Change status"
               onKeyDown={onMenuKeyDown}
-              className="absolute right-0 top-full z-20 mt-1.5 w-52 rounded-lg bg-popover py-1 shadow-pop"
+              className="absolute right-0 top-full z-20 mt-1.5 w-52 rounded-xl border border-border bg-popover py-1 shadow-pop"
             >
               {transitions.map((target) => {
                 const back = isBackward(status, target);
@@ -255,13 +250,17 @@ export function StatusActions({ status, onTransition }: ActionsProps) {
                     role="menuitem"
                     onClick={() => choose(target)}
                     disabled={loading}
-                    className={`flex min-h-10 w-full items-center gap-2 px-3 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-offset-[-2px] disabled:opacity-50 pointer-coarse:min-h-11 ${
+                    className={`flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-offset-[-2px] disabled:opacity-50 ${
                       back
                         ? "text-muted-foreground hover:text-foreground focus-visible:text-foreground"
                         : "text-foreground"
                     }`}
                   >
                     <span aria-hidden>{back ? "←" : "→"}</span>
+                    <span
+                      aria-hidden
+                      className={`h-2 w-2 shrink-0 rounded-full status-fill ${incidentStatusColorClass(target)}`}
+                    />
                     {back ? `Back to ${STATUS_LABELS[target]}` : STATUS_LABELS[target]}
                   </button>
                 );
@@ -283,7 +282,7 @@ export function StatusActions({ status, onTransition }: ActionsProps) {
               e.preventDefault();
               run("RESOLVED", note.trim());
             }}
-            className="max-h-[calc(100dvh-2rem)] w-full max-w-md space-y-3 overflow-y-auto rounded-lg bg-popover p-5 shadow-pop"
+            className="max-h-[calc(100dvh-2rem)] w-full max-w-md space-y-3 overflow-y-auto rounded-xl border border-border bg-popover p-5 shadow-pop"
           >
             <h2 id="resolve-title" className="text-base font-semibold text-foreground">
               Resolve incident
@@ -322,7 +321,7 @@ export function StatusActions({ status, onTransition }: ActionsProps) {
                 type="submit"
                 disabled={loading || note.trim().length < 10}
                 aria-busy={loading}
-                className="btn btn-primary"
+                className={`btn btn-status ${incidentStatusColorClass("RESOLVED")}`}
               >
                 Resolve incident
               </button>
