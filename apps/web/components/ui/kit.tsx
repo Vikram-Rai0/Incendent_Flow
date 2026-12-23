@@ -8,7 +8,6 @@ import type { Incident } from "@/lib/api";
 export type Severity = Incident["severity"];
 
 // Full class names are written out so Tailwind can see them.
-// `chip` uses the .badge primitive from globals.css (AA text on its tint).
 export const SEVERITY: Record<
   Severity,
   { label: string; name: string; chip: string; swatch: string; spine: string; bar: string }
@@ -16,7 +15,7 @@ export const SEVERITY: Record<
   SEV1: {
     label: "SEV-1",
     name: "Critical",
-    chip: "badge badge-sev1",
+    chip: "text-sev1",
     swatch: "bg-sev1",
     spine: "spine spine-sev1",
     bar: "bg-sev1",
@@ -24,7 +23,7 @@ export const SEVERITY: Record<
   SEV2: {
     label: "SEV-2",
     name: "Major",
-    chip: "badge badge-sev2",
+    chip: "text-sev2",
     swatch: "bg-sev2",
     spine: "spine spine-sev2",
     bar: "bg-sev2",
@@ -32,7 +31,7 @@ export const SEVERITY: Record<
   SEV3: {
     label: "SEV-3",
     name: "Minor",
-    chip: "badge badge-sev3",
+    chip: "text-sev3",
     swatch: "bg-sev3",
     spine: "spine spine-sev3",
     bar: "bg-sev3",
@@ -40,7 +39,7 @@ export const SEVERITY: Record<
   SEV4: {
     label: "SEV-4",
     name: "Low",
-    chip: "badge badge-sev4",
+    chip: "text-sev4",
     swatch: "bg-sev4",
     spine: "spine spine-sev4",
     bar: "bg-sev4",
@@ -53,12 +52,30 @@ export function severityOf(sev: string) {
   return SEVERITY[sev as Severity] ?? SEVERITY.SEV4;
 }
 
-// Severity is always a text label plus a square swatch, never color alone.
+const STATUS_SPINE: Record<Incident["status"], string> = {
+  DETECTED: "spine-status-detected",
+  ACKNOWLEDGED: "spine-status-acknowledged",
+  INVESTIGATING: "spine-status-investigating",
+  IDENTIFIED: "spine-status-identified",
+  MITIGATING: "spine-status-mitigating",
+  RESOLVED: "spine-status-resolved",
+  CLOSED: "spine-status-closed",
+};
+
+export function incidentStatusColorClass(status: Incident["status"]) {
+  return STATUS_SPINE[status];
+}
+
+export function incidentSpine(severity: string, status: Incident["status"]) {
+  return `${severityOf(severity).spine} ${incidentStatusColorClass(status)} spine-combined`;
+}
+
+// Severity is always a text label plus a circular dot, never color alone.
 export function SeverityChip({ severity, showName = false }: { severity: string; showName?: boolean }) {
   const s = severityOf(severity);
   return (
-    <span className={`${s.chip} font-semibold`}>
-      <span aria-hidden className={`h-2 w-2 rounded-[2px] ${s.swatch}`} />
+    <span className={`inline-flex h-[1.375rem] items-center gap-1.5 whitespace-nowrap px-1 text-xs font-semibold leading-none ${s.chip}`}>
+      <span aria-hidden className={`h-2 w-2 rounded-full ${s.swatch}`} />
       {s.label}
       {showName && <span className="font-normal">{s.name}</span>}
     </span>
@@ -105,7 +122,7 @@ export function Avatar({
           aria-label={online ? "Online" : "Offline"}
           title={online ? "Online" : "Offline"}
           className={`absolute -bottom-1 -right-1 h-2.5 w-2.5 rounded-full border-2 ${
-            online ? "border-surface bg-ok" : "border-muted-foreground bg-surface"
+            online ? "border-surface bg-ok" : "border-surface bg-muted-foreground/40"
           }`}
         />
       )}

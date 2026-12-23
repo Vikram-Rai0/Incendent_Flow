@@ -35,7 +35,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         Skip to content
       </a>
       <Sidebar />
-      <div className="min-w-0">
+      <div className="min-w-0 lg:col-start-2">
         <Navbar />
         <MobileNav />
         {/* tabIndex lets the skip link move focus here; the outline is not needed on a non-interactive region */}

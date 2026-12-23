@@ -8,7 +8,6 @@ import { useAuth } from "@/hooks/useAuth";
 import { getSocket } from "@/lib/socket";
 import { ThemeToggle } from "@/components/ui/Themetoggle";
 import { timeAgo } from "@/components/ui/kit";
-import { EVENT_LABELS } from "@/components/incidents/Timeline";
 
 type Notification = {
   id: string;
@@ -17,6 +16,40 @@ type Notification = {
   type: string;
   createdAt: string;
 };
+
+type ReadNotificationState = { userId: string; ids: string[] };
+
+const NOTIFICATION_LABELS: Record<string, string> = {
+  "incident.created": "New incident",
+  "decision.created": "Decision logged",
+  "comment.created": "New discussion comment",
+};
+const NOTIFICATION_TYPES = new Set(Object.keys(NOTIFICATION_LABELS));
+
+function readNotificationIds(userId: string): string[] {
+  try {
+    const stored = window.localStorage.getItem(`incidentflow:read-notifications:${userId}`);
+    if (!stored) return [];
+
+    const parsed: unknown = JSON.parse(stored);
+    if (Array.isArray(parsed) && parsed.every((id): id is string => typeof id === "string")) {
+      return parsed;
+    }
+
+    console.error("Ignoring invalid stored notification read state");
+  } catch (error) {
+    console.error("Failed to read notification state:", error);
+  }
+  return [];
+}
+
+function saveReadNotificationIds(userId: string, ids: string[]) {
+  try {
+    window.localStorage.setItem(`incidentflow:read-notifications:${userId}`, JSON.stringify(ids));
+  } catch (error) {
+    console.error("Failed to save notification state:", error);
+  }
+}
 
 const NEPAL_DATE_TIME = new Intl.DateTimeFormat("en-NP", {
   dateStyle: "medium",
@@ -32,7 +65,10 @@ function notificationsFrom(incidents: Incident[], currentUserId?: string): Notif
   return incidents
     .flatMap((incident) =>
       (incident.timelineEvents ?? [])
-        .filter((event: TimelineEvent) => event.actorId !== currentUserId)
+        .filter(
+          (event: TimelineEvent) =>
+            event.actorId !== currentUserId && NOTIFICATION_TYPES.has(event.type)
+        )
         .map((event: TimelineEvent) => ({
           id: event.id,
           incidentId: incident.id,
@@ -45,15 +81,36 @@ function notificationsFrom(incidents: Incident[], currentUserId?: string): Notif
     .slice(0, 8);
 }
 
+function notificationHref(notification: Notification) {
+  if (notification.type === "decision.created") {
+    return `/incidents/${notification.incidentId}?focus=decision&event=${encodeURIComponent(notification.id)}`;
+  }
+  if (notification.type === "comment.created") {
+    return `/incidents/${notification.incidentId}?focus=discussion&event=${encodeURIComponent(notification.id)}`;
+  }
+  return `/incidents/${notification.incidentId}?focus=incident`;
+}
+
 export function NotificationMenu() {
   const { accessToken, user } = useAuth();
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [liveNotifications, setLiveNotifications] = useState<Notification[]>([]);
-  const [readIds, setReadIds] = useState<string[]>([]);
+  const [readState, setReadState] = useState<ReadNotificationState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const readStateLoaded = !!user?.id && readState?.userId === user.id;
+  const readIds = readStateLoaded ? readState.ids : [];
+
+  useEffect(() => {
+    if (!user?.id) {
+      setReadState(null);
+      return;
+    }
+
+    setReadState({ userId: user.id, ids: readNotificationIds(user.id) });
+  }, [user?.id]);
 
   useEffect(() => {
     let active = true;
@@ -88,6 +145,8 @@ export function NotificationMenu() {
 
     const socket = getSocket(accessToken);
     const onNotification = (notification: Notification) => {
+      if (!NOTIFICATION_TYPES.has(notification.type)) return;
+
       setLiveNotifications((current) =>
         [notification, ...current.filter(({ id }) => id !== notification.id)].slice(0, 20)
       );
@@ -117,14 +176,28 @@ export function NotificationMenu() {
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .slice(0, 8);
   }, [incidents, liveNotifications, user?.id]);
-  const unreadCount = notifications.filter((notification) => !readIds.includes(notification.id)).length;
+  const unreadCount = readStateLoaded
+    ? notifications.filter((notification) => !readIds.includes(notification.id)).length
+    : 0;
+
+  function updateReadIds(update: (current: string[]) => string[]) {
+    if (!user?.id) return;
+
+    const current =
+      readState?.userId === user.id ? readState.ids : readNotificationIds(user.id);
+    const ids = update(current);
+    setReadState({ userId: user.id, ids });
+    saveReadNotificationIds(user.id, ids);
+  }
 
   function markAllRead() {
-    setReadIds((current) => Array.from(new Set([...current, ...notifications.map(({ id }) => id)])));
+    updateReadIds((current) =>
+      Array.from(new Set([...current, ...notifications.map(({ id }) => id)]))
+    );
   }
 
   function markRead(id: string) {
-    setReadIds((current) => (current.includes(id) ? current : [...current, id]));
+    updateReadIds((current) => (current.includes(id) ? current : [...current, id]));
   }
 
   return (
@@ -135,7 +208,7 @@ export function NotificationMenu() {
         aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}
         aria-expanded={open}
         aria-controls="notification-panel"
-        className="btn btn-ghost btn-sm relative h-9 w-9 rounded-full p-0"
+        className="btn btn-ghost btn-sm btn-icon relative rounded-full"
       >
         <Bell className="h-4 w-4" aria-hidden />
         <span className="sr-only" aria-live="polite">
@@ -144,7 +217,7 @@ export function NotificationMenu() {
         {unreadCount > 0 && (
           <span
             aria-hidden
-            className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground"
+            className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-destructive-foreground"
           >
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
@@ -155,7 +228,7 @@ export function NotificationMenu() {
         <section
           id="notification-panel"
           aria-label="Notifications"
-          className="absolute right-0 top-full z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-lg border border-border bg-surface shadow-xl"
+          className="absolute right-0 top-full z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-border bg-popover shadow-pop"
         >
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <h2 className="text-sm font-semibold text-foreground">Notifications</h2>
@@ -163,7 +236,7 @@ export function NotificationMenu() {
               type="button"
               onClick={markAllRead}
               disabled={unreadCount === 0}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground disabled:cursor-default disabled:opacity-50"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground disabled:cursor-default disabled:opacity-50"
             >
               <Check className="h-3.5 w-3.5" aria-hidden />
               Mark all read
@@ -173,17 +246,17 @@ export function NotificationMenu() {
           {loading ? (
             <p role="status" className="px-4 py-6 text-center text-sm text-muted-foreground">Loading notifications…</p>
           ) : error ? (
-            <p role="alert" className="px-4 py-5 text-sm text-muted-foreground">{error}</p>
+            <p role="alert" className="px-4 py-5 text-sm text-destructive">{error}</p>
           ) : notifications.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-muted-foreground">No recent incident activity.</p>
           ) : (
             <ul className="max-h-[min(24rem,70vh)] divide-y divide-border overflow-y-auto">
               {notifications.map((notification) => {
-                const unread = !readIds.includes(notification.id);
+                const unread = readStateLoaded && !readIds.includes(notification.id);
                 return (
                   <li key={notification.id}>
                     <Link
-                      href={`/incidents/${notification.incidentId}`}
+                      href={notificationHref(notification)}
                       onClick={() => {
                         markRead(notification.id);
                         setOpen(false);
@@ -196,7 +269,7 @@ export function NotificationMenu() {
                       />
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-medium text-foreground">
-                          {EVENT_LABELS[notification.type] ?? notification.type}
+                          {NOTIFICATION_LABELS[notification.type] ?? "Incident activity"}
                         </span>
                         <span className="mt-0.5 block truncate text-xs text-muted-foreground">
                           {notification.incidentTitle}
