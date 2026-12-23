@@ -94,6 +94,7 @@ export function useIncidentRoom(incidentId: string) {
     // The server sends the full updated task (with the owner's name)
     socket.on("task:claimed", (data: { task: Task }) => updateTask(data.task.id, data.task));
     socket.on("task:completed", (data: { task: Task }) => updateTask(data.task.id, data.task));
+    socket.on("task:unclaimed", (data: { task: Task }) => updateTask(data.task.id, data.task));
 
     socket.on("comment:created", (data: { comment: Comment }) => addComment(data.comment));
     socket.on("decision:created", (data: { decision: Decision }) => addDecision(data.decision));
@@ -101,12 +102,20 @@ export function useIncidentRoom(incidentId: string) {
 
     // Someone was added: reload the incident so the responder list has their name.
     // Refetching (instead of patching local state) keeps the server authoritative.
-    socket.on("responder:added", () => {
+    const refreshResponders = () => {
       incidentsApi
         .get(incidentId)
         .then((r) => setIncident(r.incident))
         .catch(() => { });
-    });
+    };
+    socket.on("responder:added", refreshResponders);
+    socket.on("responder:removed", refreshResponders);
+    const handleAccessRevoked = (data: { incidentId: string }) => {
+      if (data.incidentId !== incidentId) return;
+      setAccessError("forbidden");
+      reset();
+    };
+    socket.on("incident:access_revoked", handleAccessRevoked);
 
     // ── Step 5: presence events ─────────────────────────────────
     socket.on("presence:list", (list: { userId: string; userName: string }[]) => {
@@ -135,10 +144,13 @@ export function useIncidentRoom(incidentId: string) {
       socket.off("incident:status_changed");
       socket.off("task:created");
       socket.off("task:claimed");
+      socket.off("task:unclaimed");
       socket.off("comment:created");
       socket.off("decision:created");
       socket.off("timeline:created");
       socket.off("responder:added");
+      socket.off("responder:removed");
+      socket.off("incident:access_revoked", handleAccessRevoked);
       socket.off("presence:list");
       socket.off("presence:joined");
       socket.off("presence:left");
