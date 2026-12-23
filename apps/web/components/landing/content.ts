@@ -12,20 +12,16 @@ import {
   Users,
 } from "lucide-react";
 
-export const GITHUB_URL = "https://github.com/Vikram-Rai0/Incendent_Flow";
-export const DOCS_URL = `${GITHUB_URL}/blob/main/docs/ARCHITECTURE.md`;
-export const AUTHOR = "Vikram Rai";
-
 export const NAV_LINKS = [
-  { label: "The room", href: "#room" },
-  { label: "A shift", href: "#shift" },
-  { label: "The server", href: "#server" },
+  { label: "Workspace", href: "#room" },
+  { label: "Response flow", href: "#shift" },
+  { label: "Operational controls", href: "#server" },
 ];
 
 export const FACTS = [
-  { k: "Lifecycle", v: "Seven statuses, one legal step at a time" },
-  { k: "Claiming", v: "One conditional write picks the winner" },
-  { k: "Reconnect", v: "A full snapshot, not a replay" },
+  { k: "Response", v: "A defined lifecycle keeps each stage clear" },
+  { k: "Ownership", v: "Task claims make responsibility visible" },
+  { k: "Reconnect", v: "Return to the latest incident state" },
 ];
 
 export type Feature = { index: string; title: string; text: string; icon: LucideIcon };
@@ -33,99 +29,96 @@ export type Feature = { index: string; title: string; text: string; icon: Lucide
 export const FEATURES: Feature[] = [
   {
     index: "01",
-    title: "One live room",
-    text: "Status, tasks, timeline, decisions and the thread update together. A reconnecting client gets the server's current snapshot.",
+    title: "One shared response room",
+    text: "Keep incident status, tasks, decisions, discussion, and the timeline together so responders work from the same context.",
     icon: Radio,
   },
   {
     index: "02",
-    title: "Claims that cannot double-book",
-    text: "Two people can hit claim in the same moment. The database accepts one. The other is told who already has the task.",
+    title: "Clear task ownership",
+    text: "Claim a task to show who is responsible. If someone else gets there first, the room shows the current owner.",
     icon: ListChecks,
   },
   {
     index: "03",
-    title: "Who is actually on it",
-    text: "Presence shows who is in the room. Each person's current work comes from the task they claimed, not from a status they typed.",
+    title: "Know who is responding",
+    text: "See who is online and the work each responder has claimed, without relying on manually updated status messages.",
     icon: Users,
   },
   {
     index: "04",
-    title: "A lifecycle the API enforces",
-    text: "Detected through Closed. The server rejects a jump the state machine does not allow, even if a client asks for it.",
+    title: "A structured response lifecycle",
+    text: "Move incidents through defined stages. Invalid transitions are rejected so the incident record stays consistent.",
     icon: ShieldCheck,
   },
   {
     index: "05",
-    title: "A timeline written by the server",
-    text: "Status changes, access grants, claims and decisions are appended with the actor's name and role.",
+    title: "A shared incident timeline",
+    text: "Review status changes, responder updates, task activity, and decisions with the person who recorded each event.",
     icon: ScrollText,
   },
   {
     index: "06",
-    title: "Decisions kept out of the chat",
-    text: "A decision and its reason sit in their own log, so the thread can stay a conversation.",
+    title: "Decisions with context",
+    text: "Record what the team decided and why in a dedicated log, while keeping discussion focused on updates.",
     icon: ClipboardList,
   },
   {
     index: "07",
-    title: "A closed list of responders",
-    text: "Only a responder or an admin can open an incident. The creator is the first responder. Teammates are added by email.",
+    title: "Controlled responder access",
+    text: "Incidents are available to assigned responders and administrators. Add teammates to the response by email.",
     icon: Lock,
   },
   {
     index: "08",
-    title: "A review you can hand over",
-    text: "Resolving requires a written note. The summary then shows duration, time to acknowledge, time in each phase, and who did what.",
+    title: "A useful resolution record",
+    text: "Capture a resolution note and review incident duration, response milestones, task progress, decisions, and activity.",
     icon: FileText,
   },
 ];
 
 export const STEPS = [
   {
-    time: "00:00",
-    title: "Declare",
-    text: "Title, description, severity from SEV-1 to SEV-4. You are on the incident as soon as it exists.",
+    time: "01",
+    title: "Open the incident",
+    text: "Describe the impact, set a severity, and bring the incident team into a shared workspace.",
   },
   {
-    time: "00:04",
-    title: "Work the room",
-    text: "Add people by email, claim tasks, log the decision and the reason, and move status only along the legal path.",
+    time: "02",
+    title: "Coordinate the response",
+    text: "Assign responders, claim investigation tasks, record decisions, and keep the lifecycle current.",
   },
   {
-    time: "00:41",
-    title: "Resolve, then read it back",
-    text: "A resolution note is required. The summary is computed from the timeline, tasks and decisions already stored.",
+    time: "03",
+    title: "Resolve with context",
+    text: "Add a resolution note and leave a clear record of what happened for the next handoff or review.",
   },
 ];
 
 export const ENGINEERING = [
   {
-    title: "Clients ask. The server answers.",
-    text: "The screen does not invent the next state. It waits for the API, then the room hears the same event.",
+    title: "Consistent incident states",
+    text: "The server validates each lifecycle transition and shares the accepted update with everyone in the room.",
   },
   {
-    title: "The claim is one conditional update",
-    text: "There is no check-then-write gap. The row changes only if it is still unclaimed, and the version moves with it.",
+    title: "Reliable task ownership",
+    text: "Task claims are checked when they are saved, preventing two responders from becoming the owner of the same task.",
   },
   {
-    title: "Missed events are replaced, not replayed",
-    text: "Join and reconnect both send the current incident. Presence is live. History is the timeline.",
+    title: "Current context after reconnect",
+    text: "Rejoining the room loads the latest incident state, while the timeline preserves the history of the response.",
   },
   {
-    title: "Sessions can be thrown out",
-    text: "Access token in memory, refresh token in an httpOnly cookie. Logout and a completed password reset both increment a version that rejects every earlier token.",
+    title: "Access stays controlled",
+    text: "Only responders and administrators can access an incident. Signing out or resetting a password invalidates earlier sessions.",
   },
 ];
 
-export const TECH = [
-  "Next.js",
-  "React",
-  "TypeScript",
-  "Tailwind CSS",
-  "Express",
-  "Socket.IO",
-  "PostgreSQL",
-  "Prisma",
-  "Zustand",
+export const CAPABILITIES = [
+  "Shared incident rooms",
+  "Live responder presence",
+  "Claimable tasks",
+  "Decision log",
+  "Incident timeline",
+  "Resolution summary",
 ];
