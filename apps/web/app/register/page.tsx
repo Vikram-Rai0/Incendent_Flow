@@ -4,6 +4,7 @@
 
 import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { authApi } from "@/lib/api";
 import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
 import AuthShell, {
@@ -23,6 +24,8 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false); // visual toggle only
   const [submitted, setSubmitted] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resent, setResent] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -32,10 +35,25 @@ export default function RegisterPage() {
     try {
       await register(email, password, name);
       setSubmitted(true);
+      setResent(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function resendVerification() {
+    setResending(true);
+    setError(null);
+    setResent(false);
+    try {
+      await authApi.resendVerification(email);
+      setResent(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not resend verification email");
+    } finally {
+      setResending(false);
     }
   }
 
@@ -53,7 +71,16 @@ export default function RegisterPage() {
 
       {submitted && (
         <div className="mt-6 rounded-md border border-primary/30 bg-primary/5 p-4 text-sm">
-          Check your email for a verification link. It expires in 30 minutes.
+          <p>Check your email for a verification link. It expires in 30 minutes.</p>
+          {resent && <p className="mt-2 text-primary">A new verification link has been sent.</p>}
+          <button
+            type="button"
+            onClick={resendVerification}
+            disabled={resending}
+            className="mt-3 font-medium text-primary hover:underline disabled:opacity-60"
+          >
+            {resending ? "Sending..." : "Resend verification email"}
+          </button>
         </div>
       )}
 

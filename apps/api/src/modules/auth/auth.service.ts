@@ -238,7 +238,8 @@ export async function resendVerification(email: string) {
           expiresAt: new Date(Date.now() + 30 * 60 * 1000),
         },
       });
-      await sendVerificationEmail(email, rawToken);
+      const sent = await sendVerificationEmail(email, rawToken);
+      if (!sent) return { outcome: "send_failed" as const };
     }
   }
   return { outcome: "accepted" as const };

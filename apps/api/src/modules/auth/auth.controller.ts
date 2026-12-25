@@ -129,7 +129,10 @@ export async function verifyEmailHandler(req: Request, res: Response) {
 export async function resendVerificationHandler(req: Request, res: Response) {
   const parsed = resendVerificationSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid input", details: parsed.error.flatten() });
-  await resendVerification(parsed.data.email);
+  const result = await resendVerification(parsed.data.email);
+  if (result.outcome === "send_failed") {
+    return res.status(503).json({ error: "Verification email could not be sent" });
+  }
   return res.status(200).json({ message: "If a pending signup exists, a new verification link has been sent." });
 }
 
