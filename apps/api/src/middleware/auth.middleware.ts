@@ -28,7 +28,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     // role change, etc).
     const user = await prisma.user.findUnique({ where: { id: payload.userId } });
 
-    if (!user || user.disabledAt || user.tokenVersion !== payload.tokenVersion) {
+    if (!user || user.disabledAt || !user.emailVerifiedAt || user.tokenVersion !== payload.tokenVersion) {
       return res.status(401).json({ error: "Session no longer valid" });
     }
 

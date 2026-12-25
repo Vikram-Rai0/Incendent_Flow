@@ -32,8 +32,23 @@ export const forgotPasswordEmailLimiter = limiter(60 * 60 * 1000, 3, (email) =>
 export const resetPasswordLimiter = limiter(15 * 60 * 1000, 10);
 
 export const loginLimiter = limiter(15 * 60 * 1000, 10);
+export const loginEmailLimiter = limiter(60 * 60 * 1000, 5, (email) =>
+  createHash("sha256").update(email.trim().toLowerCase()).digest("hex"),
+);
 
-export const adminRegisterLimiter = limiter(15 * 60 * 1000, 5);
+export const registerIpLimiter = limiter(15 * 60 * 1000, 10);
+export const registerEmailLimiter = limiter(60 * 60 * 1000, 3, (email) =>
+  createHash("sha256").update(email.trim().toLowerCase()).digest("hex"),
+);
+export const verifyIpLimiter = limiter(15 * 60 * 1000, 10);
+export const verifyEmailLimiter = limiter(60 * 60 * 1000, 5, (email) =>
+  createHash("sha256").update(email.trim().toLowerCase()).digest("hex"),
+);
+export const resendVerificationIpLimiter = limiter(15 * 60 * 1000, 5);
+export const resendVerificationEmailLimiter = limiter(60 * 60 * 1000, 3, (email) =>
+  createHash("sha256").update(email.trim().toLowerCase()).digest("hex"),
+);
+export const setupIpLimiter = limiter(15 * 60 * 1000, 5);
 
 const adminReauthLimitOptions = {
   windowMs: 15 * 60 * 1000,

@@ -40,3 +40,69 @@ export async function sendPasswordResetEmail(to: string, rawToken: string) {
     return false;
   }
 }
+
+export async function sendVerificationEmail(to: string, rawToken: string) {
+  const origin = process.env.CLIENT_ORIGIN;
+  const from = process.env.RESET_FROM_EMAIL;
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!origin || !from || !apiKey) return false;
+
+  const link = new URL("/register/verify", origin);
+  link.hash = new URLSearchParams({ token: rawToken }).toString();
+
+  try {
+    const resend = new Resend(apiKey);
+    const { error } = await resend.emails.send({
+      from,
+      to,
+      subject: "Verify your IncidentFlow email",
+      text: [
+        "Confirm this email address to finish creating your IncidentFlow account.",
+        "This verification link works once and expires in 30 minutes:",
+        link.toString(),
+        "You will be asked to enter your password again to complete signup.",
+      ].join("\n\n"),
+    });
+    if (error) {
+      console.error("Verification email was not sent");
+      return false;
+    }
+    return true;
+  } catch {
+    console.error("Verification email was not sent");
+    return false;
+  }
+}
+
+export async function sendAdminInvitationEmail(to: string, rawToken: string) {
+  const origin = process.env.CLIENT_ORIGIN;
+  const from = process.env.RESET_FROM_EMAIL;
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!origin || !from || !apiKey) return false;
+
+  const link = new URL("/accept-admin-invite", origin);
+  link.searchParams.set("token", rawToken);
+
+  try {
+    const resend = new Resend(apiKey);
+    const { error } = await resend.emails.send({
+      from,
+      to,
+      subject: "You're invited to administer IncidentFlow",
+      text: [
+        "An IncidentFlow administrator invited you to create an administrator account.",
+        "This link works once and expires in 24 hours:",
+        link.toString(),
+        "If you did not expect this invitation, ignore this email.",
+      ].join("\n\n"),
+    });
+    if (error) {
+      console.error("Admin invitation email was not sent");
+      return false;
+    }
+    return true;
+  } catch {
+    console.error("Admin invitation email was not sent");
+    return false;
+  }
+}

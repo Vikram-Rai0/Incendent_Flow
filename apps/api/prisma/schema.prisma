@@ -42,11 +42,40 @@ model User {
   name               String
   role               Role                @default(RESPONDER)
   tokenVersion       Int                 @default(0)
+  emailVerifiedAt    DateTime?
   createdAt          DateTime            @default(now())
   disabledAt         DateTime?
   timelineEvents     TimelineEvent[]
   incidentResponders IncidentResponder[]
   passwordResetTokens PasswordResetToken[]
+  refreshSessions    RefreshSession[]
+}
+
+model PendingSignup {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  tokenHash    String   @unique
+  expiresAt    DateTime
+  usedAt       DateTime?
+  createdAt    DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
+model RefreshSession {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  replacedBy String?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model PasswordResetToken {
@@ -59,6 +88,19 @@ model PasswordResetToken {
   createdAt DateTime  @default(now())
 
   @@index([userId])
+}
+
+model AdminInvitation {
+  id        String    @id @default(uuid())
+  email     String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  invitedBy String
+
+  @@index([email])
+  @@index([expiresAt])
 }
 
 model Incident {

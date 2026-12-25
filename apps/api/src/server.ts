@@ -1,5 +1,7 @@
 import "dotenv/config";
+import "./config/env";
 import express from "express";
+import helmet from "helmet";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { createServer } from "http";
@@ -8,11 +10,17 @@ import { Server } from "socket.io";
 import { requireAuth, requireAdmin } from "./middleware/auth.middleware";
 import {
   adminReauthLimiter,
-  adminRegisterLimiter,
   forgotPasswordEmailLimiter,
   forgotPasswordIpLimiter,
   loginLimiter,
   resetPasswordLimiter,
+  registerIpLimiter,
+  registerEmailLimiter,
+  verifyIpLimiter,
+  resendVerificationIpLimiter,
+  resendVerificationEmailLimiter,
+  setupIpLimiter,
+  loginEmailLimiter,
 } from "./middleware/rateLimit";
 import {
   changeAdminPasswordHandler,
@@ -23,7 +31,11 @@ import {
   logoutHandler,
   forgotPasswordHandler,
   resetPasswordHandler,
-  registerAdminHandler,
+  acceptAdminInviteHandler,
+  setupStatusHandler,
+  setupHandler,
+  verifyEmailHandler,
+  resendVerificationHandler,
 } from "./modules/auth/auth.controller";
 import { claimTaskHandler,completeTaskHandler } from "./modules/tasks/tasks.controller";
 import { requireIncidentAccess,requireTaskAccess } from "./middleware/access.middleware";
@@ -50,6 +62,7 @@ import {
   removeUserFromIncidentHandler,
   updateAdminProfileHandler,
   updateUserHandler,
+  createAdminInvitationHandler,
 } from "./modules/user/user.controller";
 
 
@@ -59,6 +72,13 @@ console.log("CLIENT_ORIGIN:", clientOrigin);
 
 
 const app = express();
+app.disable("x-powered-by");
+app.use(helmet());
+if (process.env.TRUST_PROXY) {
+  app.set("trust proxy", process.env.TRUST_PROXY);
+} else {
+  app.set("trust proxy", "loopback");
+}
 
 // HTTP server wraps Express — this is what Socket.IO attaches to
 // Same port serves both REST (HTTP) and WebSocket (WS upgrade)
@@ -80,15 +100,28 @@ app.use(
 );
 app.use(express.json());
 app.use(cookieParser());
+app.use((req, res, next) => {
+  if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && req.cookies?.refreshToken) {
+    const origin = req.get("origin");
+    if (!origin || origin !== process.env.CLIENT_ORIGIN) {
+      return res.status(403).json({ error: "Invalid request origin" });
+    }
+  }
+  next();
+});
 
 // REST routes
 app.get("/health", (_req, res) => res.status(200).json({ status: "OK" }));
-app.post("/auth/register", registerHandler);
-app.post("/auth/register-admin", adminRegisterLimiter, registerAdminHandler);
+app.get("/auth/setup", setupStatusHandler);
+app.post("/auth/setup", setupIpLimiter, setupHandler);
+app.post("/auth/register", registerIpLimiter, registerEmailLimiter, registerHandler);
+app.post("/auth/verify-email", verifyIpLimiter, verifyEmailHandler);
+app.post("/auth/resend-verification", resendVerificationIpLimiter, resendVerificationEmailLimiter, resendVerificationHandler);
 app.post("/auth/forgot-password", forgotPasswordIpLimiter, forgotPasswordEmailLimiter, forgotPasswordHandler);
 app.post("/auth/reset-password", resetPasswordLimiter, resetPasswordHandler);
-app.post("/auth/login", loginLimiter, loginHandler);
-app.post("/auth/admin/login", loginLimiter, adminLoginHandler);
+app.post("/auth/accept-admin-invite", resetPasswordLimiter, acceptAdminInviteHandler);
+app.post("/auth/login", loginLimiter, loginEmailLimiter, loginHandler);
+app.post("/auth/admin/login", loginLimiter, loginEmailLimiter, adminLoginHandler);
 app.post("/auth/refresh", refreshHandler);
 app.post("/auth/logout", requireAuth, logoutHandler);
 
@@ -99,6 +132,7 @@ app.post("/admin/users/:userId/incidents", requireAuth, requireAdmin, assignUser
 app.delete("/admin/users/:userId/incidents/:incidentId", requireAuth, requireAdmin, removeUserFromIncidentHandler);
 app.patch("/admin/settings/profile", requireAuth, requireAdmin, updateAdminProfileHandler);
 app.patch("/admin/settings/password", requireAuth, requireAdmin, adminReauthLimiter, changeAdminPasswordHandler);
+app.post("/admin/invitations", requireAuth, requireAdmin, adminReauthLimiter, createAdminInvitationHandler);
 app.patch("/admin/incidents/:incidentId", requireAuth, requireAdmin, updateAdminIncidentHandler);
 app.patch("/admin/incidents/:incidentId/archive", requireAuth, requireAdmin, setAdminIncidentArchivedHandler);
 app.delete("/admin/incidents/:incidentId", requireAuth, requireAdmin, adminReauthLimiter, deleteAdminIncidentHandler);
