@@ -27,8 +27,12 @@ Errors from the auth middleware: `Missing or invalid Authorization header`, `Inv
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | GET | `/health` | none | Health check |
-| POST | `/auth/register` | none | Create a responder account |
-| POST | `/auth/register-admin` | none | Create an admin account with an invite code |
+| GET | `/auth/setup` | none | Check whether first-admin setup is required |
+| POST | `/auth/setup` | none | Create the first administrator with SETUP_TOKEN |
+| POST | `/auth/register` | none | Create a pending responder signup |
+| POST | `/auth/verify-email` | none | Verify a pending signup and create the responder |
+| POST | `/auth/resend-verification` | none | Resend a pending verification link generically |
+| POST | `/auth/accept-admin-invite` | none | Create an admin account from a single-use invitation |
 | POST | `/auth/forgot-password` | none | Email a single-use reset link |
 | POST | `/auth/reset-password` | none | Set a new password and revoke sessions |
 | POST | `/auth/login` | none | Log in |
@@ -53,6 +57,7 @@ Errors from the auth middleware: `Missing or invalid Authorization header`, `Inv
 | DELETE | `/admin/users/:userId/incidents/:incidentId` | bearer, admin | Remove a user from an incident |
 | PATCH | `/admin/settings/profile` | bearer, admin | Update the logged-in admin's name and email |
 | PATCH | `/admin/settings/password` | bearer, admin | Change the logged-in admin's password |
+| POST | `/admin/invitations` | bearer, admin | Email a single-use invitation to another administrator |
 
 ---
 
@@ -66,24 +71,20 @@ Errors from the auth middleware: `Missing or invalid Authorization header`, `Inv
 ## Auth
 
 ### POST /auth/register
-Body: `{ "email": "alex@example.com", "password": "at-least-8-chars", "name": "Alex" }`
-(`password` minimum 8 characters, `name` 1 to 100 characters.)
+Body: `{ "email": "alex@example.com", "password": "at-least-12-chars", "name": "Alex" }`
+The password is at least 12 characters and at most 72 UTF-8 bytes. The endpoint stores signup data only as pending and returns a generic `202` response. The domain must have an MX record. The verification link expires after 30 minutes and places its raw token in a URL fragment.
 
-**201**
-```json
-{ "user": { "id": "<uuid>", "email": "alex@example.com", "name": "Alex", "role": "RESPONDER", "tokenVersion": 0, "createdAt": "2026-11-03T09:00:00.000Z" } }
-```
-Errors: **400** invalid input (`{ "error": "Invalid input", "details": { ... } }`), **409** `An account with this email already exists`.
+### POST /auth/verify-email
+Body: `{ "token": "<from the fragment>", "password": "at-least-12-chars" }`
+The password must match the password used during registration. On success, the pending signup becomes a verified `RESPONDER`.
 
-Creates a `RESPONDER`. Admin accounts use the endpoint below.
+### POST /auth/accept-admin-invite
+Body: `{ "token": "<from the emailed link>", "name": "Alex", "password": "at-least-8-chars" }`
 
-### POST /auth/register-admin
-Body: `{ "email", "password", "name", "inviteCode" }` with the same limits as register, plus a non-empty invite code.
+The emailed token is hashed in the database, expires after 24 hours, and is accepted once. Public registration cannot create an admin account.
 
-The code is compared with `ADMIN_INVITE_CODE` using a SHA-256 digest and `timingSafeEqual`. Requests are limited to 5 per 15 minutes per IP.
-
-**201** same user shape as register, with `"role": "ADMIN"`.
-Errors: **400** invalid input, **403** `Invalid invite code`, **409** email already registered, **429** `Too many attempts. Try again later.`, **503** `Admin registration is not available` when `ADMIN_INVITE_CODE` is unset.
+**201** `{ "user": { ... "role": "ADMIN" } }`
+Errors: **400** invalid input or invalid/expired invitation, **409** email already registered, **429** too many attempts.
 
 ### POST /auth/forgot-password
 Body: `{ "email": "alex@example.com" }`

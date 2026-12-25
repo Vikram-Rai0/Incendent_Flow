@@ -7,7 +7,7 @@
 ## Features
 
 **Accounts and access**
-- Register and log in with email and password (bcrypt hashes). Admin accounts require an invite code (`ADMIN_INVITE_CODE`), compared in constant time.
+- Register responders and log in with email and password (bcrypt hashes). The first admin is bootstrapped server-side; additional admins receive secure dashboard invitations.
 - Short-lived access token plus a refresh token in an httpOnly cookie (7 days). The app restores the session silently on page reload.
 - Logging out, or finishing a password reset, invalidates every token for that user at once (`tokenVersion`).
 - Forgot-password emails a single-use link (Resend). The token is stored only as a hash, expires in 30 minutes, and is rate limited.
@@ -72,7 +72,7 @@ Add images to `docs/screenshots/` and link them here.
     │       │   └── user/       user lookup
     │       └── realtime/     socket auth + rooms, broadcaster
     └── web/                  Next.js frontend
-        ├── app/              routes: login, register, register/admin, forgot-password, reset-password, dashboard, incidents, incidents/[id]
+        ├── app/              routes: login, register, accept-admin-invite, forgot-password, reset-password, dashboard, incidents, incidents/[id]
         ├── components/       auth/, incidents/, ui/
         ├── hooks/            useAuth, useIncidentRoom
         ├── lib/              api client, socket client, client-side state machine, formatting
@@ -90,6 +90,7 @@ cd apps/api
 # create apps/api/.env (see SETUP.md), then:
 npx prisma migrate deploy
 npx prisma generate
+npm run bootstrap:admin
 npm run dev                                   # API
 # in a second terminal
 cd apps/web
@@ -107,9 +108,11 @@ Open `http://localhost:3000`, register two accounts (use a second browser profil
 | | `JWT_ACCESS_SECRET` | Signs access tokens |
 | | `JWT_REFRESH_SECRET` | Signs refresh tokens (must differ from the access secret) |
 | | `CLIENT_ORIGIN` | Web app origin allowed by CORS and Socket.IO |
+| | `SETUP_TOKEN` | One-time token for `/setup` and the first administrator |
+| | `COOKIE_SAMESITE` | `lax` for same-site deployments; `none` for cross-site HTTPS deployments |
+| | `TRUST_PROXY` | Reverse-proxy trust setting, such as `loopback` |
 | | `PORT` | API port (code default: 4000) |
 | | `NODE_ENV` | `production` makes the refresh cookie secure-only |
-| | `ADMIN_INVITE_CODE` | Required to register an admin at `/register/admin` |
 | | `RESEND_API_KEY` | Sends password-reset email |
 | | `RESET_FROM_EMAIL` | From address Resend is allowed to use |
 | `apps/web/.env.local` | `NEXT_PUBLIC_API_URL` | Base URL of the REST API |

@@ -40,9 +40,11 @@ CLIENT_ORIGIN=http://localhost:3000
 DATABASE_URL="postgresql://<user>:<password>@localhost:5432/<database>"
 JWT_ACCESS_SECRET=<long random string>
 JWT_REFRESH_SECRET=<a different long random string>
-ADMIN_INVITE_CODE=<long random string>
 RESEND_API_KEY=<Resend API key>
 RESET_FROM_EMAIL=IncidentFlow <noreply@your-domain>
+SETUP_TOKEN=<random one-time setup token>
+COOKIE_SAMESITE=lax
+TRUST_PROXY=loopback
 ```
 
 - Take `<user>`, `<password>` and `<database>` from `docker-compose.yml`.
@@ -57,8 +59,10 @@ node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 | `PORT` | Optional. The code falls back to 4000 |
 | `CLIENT_ORIGIN` | Must match the web app's address exactly (`http://localhost:3000`) |
 | `NODE_ENV` | Optional. `production` makes the refresh cookie secure-only |
-| `ADMIN_INVITE_CODE` | Required for `POST /auth/register-admin`. Generate it with the same command as the JWT secrets. Leave it unset to refuse every admin registration |
 | `RESEND_API_KEY`, `RESET_FROM_EMAIL` | Required together for forgot-password. `RESET_FROM_EMAIL` must be a sender Resend allows. Without both, reset requests return 503 for everyone |
+| `SETUP_TOKEN` | Required for the one-time first-administrator page at `/setup`. Store this outside source control. |
+| `COOKIE_SAMESITE` | Use `lax` for same-site deployments or `none` with HTTPS for cross-site cookie deployments. |
+| `TRUST_PROXY` | Set to the reverse-proxy trust value (for example `loopback` or a proxy CIDR) in production. |
 
 `.env` files are git-ignored. Do not commit them.
 
@@ -91,6 +95,25 @@ npx prisma db seed
 ```
 
 The seeded users have placeholder password hashes and cannot log in. Register real accounts in the app instead.
+
+## Create the first admin
+
+After migrations, run the one-time bootstrap once:
+
+```powershell
+npm run bootstrap:admin
+```
+
+You can provide credentials through environment variables:
+
+```powershell
+$env:BOOTSTRAP_ADMIN_NAME="Your Name"
+$env:BOOTSTRAP_ADMIN_EMAIL="admin@example.com"
+$env:BOOTSTRAP_ADMIN_PASSWORD="a-private-password"
+npm run bootstrap:admin
+```
+
+Or omit those variables and enter the name and email interactively. The password prompt masks input. Credentials are never printed or logged. The script refuses to run if an active `ADMIN` account already exists, and it refuses if the email belongs to another account.
 
 ## 6. Run the apps
 
