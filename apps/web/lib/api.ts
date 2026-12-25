@@ -50,16 +50,27 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 // ─── Auth API calls ────────────────────────────────────────────
 
 export const authApi = {
+    setupStatus: () =>
+        request<{ required: boolean }>("/auth/setup", { method: "GET" }),
+    setup: (setupToken: string, email: string, password: string, name: string) =>
+        request<{ user: User }>("/auth/setup", {
+            method: "POST",
+            body: JSON.stringify({ setupToken, email, password, name }),
+        }),
     register: (email: string, password: string, name: string) =>
-        request<{ user: User }>("/auth/register", {
+        request<{ message: string }>("/auth/register", {
             method: "POST",
             body: JSON.stringify({ email, password, name }),
         }),
-
-    registerAdmin: (email: string, password: string, name: string, inviteCode: string) =>
-        request<{ user: User }>("/auth/register-admin", {
+    verifyEmail: (token: string, password: string) =>
+        request<{ user: User }>("/auth/verify-email", {
             method: "POST",
-            body: JSON.stringify({ email, password, name, inviteCode }),
+            body: JSON.stringify({ token, password }),
+        }),
+    resendVerification: (email: string) =>
+        request<{ message: string }>("/auth/resend-verification", {
+            method: "POST",
+            body: JSON.stringify({ email }),
         }),
 
     forgotPassword: (email: string) =>
@@ -72,6 +83,12 @@ export const authApi = {
         request<{ message: string }>("/auth/reset-password", {
             method: "POST",
             body: JSON.stringify({ token, password }),
+        }),
+
+    acceptAdminInvite: (token: string, name: string, password: string) =>
+        request<{ user: User }>("/auth/accept-admin-invite", {
+            method: "POST",
+            body: JSON.stringify({ token, name, password }),
         }),
 
     login: (email: string, password: string) =>
@@ -196,6 +213,11 @@ export interface AdminUsersPage {
 }
 
 export const adminUsersApi = {
+    inviteAdmin: (email: string) =>
+        request<{ message: string }>("/admin/invitations", {
+            method: "POST",
+            body: JSON.stringify({ email }),
+        }),
     list: (query: AdminUsersQuery) => {
         const params = new URLSearchParams({
             page: String(query.page),

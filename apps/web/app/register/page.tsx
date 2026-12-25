@@ -22,6 +22,7 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false); // visual toggle only
+  const [submitted, setSubmitted] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -30,7 +31,7 @@ export default function RegisterPage() {
 
     try {
       await register(email, password, name);
-      // register() auto-logs in and redirects to /incidents
+      setSubmitted(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed");
     } finally {
@@ -47,6 +48,12 @@ export default function RegisterPage() {
       {error && (
         <div role="alert" className={errorBoxClass}>
           {error}
+        </div>
+      )}
+
+      {submitted && (
+        <div className="mt-6 rounded-md border border-primary/30 bg-primary/5 p-4 text-sm">
+          Check your email for a verification link. It expires in 30 minutes.
         </div>
       )}
 
@@ -93,10 +100,10 @@ export default function RegisterPage() {
               type={showPassword ? "text" : "password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="At least 8 characters"
+              placeholder="At least 12 characters"
               autoComplete="new-password"
               required
-              minLength={8}
+              minLength={12}
               className={`${inputClass} pr-10`}
             />
             <button
@@ -127,12 +134,6 @@ export default function RegisterPage() {
         Already have an account?{" "}
         <Link href="/login" className="font-medium text-primary hover:underline">
           Sign in
-        </Link>
-      </p>
-      <p className="mt-2 text-center text-sm text-muted-foreground">
-        Have an admin invite?{" "}
-        <Link href="/register/admin" className="font-medium text-primary hover:underline">
-          Register as admin
         </Link>
       </p>
     </AuthShell>

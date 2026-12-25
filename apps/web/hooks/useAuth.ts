@@ -28,19 +28,9 @@ export function useAuth() {
     router.push("/dashboard");
   }
 
-  // Register a new account then immediately log in
+  // Register creates a pending signup; verification completes account creation
   async function register(email: string, password: string, name: string) {
     await authApi.register(email, password, name);
-    const result = await authApi.login(email, password);
-    setAuth(result.user, result.accessToken);
-    router.push("/dashboard");
-  }
-
-  async function registerAdmin(email: string, password: string, name: string, inviteCode: string) {
-    await authApi.registerAdmin(email, password, name, inviteCode);
-    const result = await authApi.login(email, password);
-    setAuth(result.user, result.accessToken);
-    router.push("/dashboard");
   }
 
   // Log the user out
@@ -76,7 +66,6 @@ export function useAuth() {
     setAuth,
     login,
     register,
-    registerAdmin,
     logout,
     refreshSession,
   };
