@@ -874,6 +874,11 @@ function AdminUsersContent() {
   const [retrying, setRetrying] = useState(false);
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [incidentsError, setIncidentsError] = useState("");
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteError, setInviteError] = useState("");
+  const [inviteSuccess, setInviteSuccess] = useState("");
+  const [inviteBusy, setInviteBusy] = useState(false);
   const requestId = useRef(0);
 
   const updateQuery = useCallback((
@@ -961,10 +966,64 @@ function AdminUsersContent() {
           <p className="text-xs font-medium text-primary">Administration</p>
           <h1 className="text-xl font-semibold leading-6 text-foreground">User management</h1>
         </div>
-        <span className="shrink-0 text-xs tabular-nums text-muted-foreground" aria-live="polite">
-          {loading ? "Updating…" : `${resultTotal} ${resultTotal === 1 ? "user" : "users"}`}
-        </span>
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="hidden text-xs tabular-nums text-muted-foreground sm:inline" aria-live="polite">
+            {loading ? "Updating…" : `${resultTotal} ${resultTotal === 1 ? "user" : "users"}`}
+          </span>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => {
+            setInviteEmail("");
+            setInviteError("");
+            setInviteSuccess("");
+            setInviteOpen(true);
+          }}>
+            Invite admin
+          </button>
+        </div>
       </header>
+
+      <AccessibleDialog
+        open={inviteOpen}
+        title="Invite an administrator"
+        description="A single-use link will expire after 24 hours."
+        onClose={() => !inviteBusy && setInviteOpen(false)}
+      >
+        <form
+          className="space-y-4"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            setInviteBusy(true);
+            setInviteError("");
+            setInviteSuccess("");
+            try {
+              const result = await adminUsersApi.inviteAdmin(inviteEmail);
+              setInviteSuccess(result.message);
+            } catch (error) {
+              setInviteError(messageFromError(error));
+            } finally {
+              setInviteBusy(false);
+            }
+          }}
+        >
+          <label className="block space-y-1.5">
+            <span className="text-sm font-medium text-foreground">Email address</span>
+            <input
+              type="email"
+              value={inviteEmail}
+              onChange={(event) => setInviteEmail(event.target.value)}
+              required
+              className="h-11 w-full rounded-md border border-border bg-background px-3 text-sm"
+            />
+          </label>
+          {inviteError && <p role="alert" className="text-sm text-destructive">{inviteError}</p>}
+          {inviteSuccess && <p role="status" className="text-sm text-primary">{inviteSuccess}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn btn-secondary" disabled={inviteBusy} onClick={() => setInviteOpen(false)}>Cancel</button>
+            <button type="submit" className="btn btn-primary" disabled={inviteBusy}>
+              {inviteBusy ? "Sending…" : "Send invitation"}
+            </button>
+          </div>
+        </form>
+      </AccessibleDialog>
 
       <section aria-label="Search and filter users" className="flex shrink-0 flex-wrap items-end gap-2 rounded-lg border border-border bg-surface p-2">
         <DebouncedSearch key={query.search} value={query.search} onChange={changeSearch} />

@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import { z } from "zod";
-import { verifyAdminPassword } from "../auth/auth.service";
+import { createAdminInvitation, verifyAdminPassword } from "../auth/auth.service";
 import {
   assignUserToIncident,
   deleteUser,
@@ -29,6 +29,26 @@ const assignIncidentSchema = z.object({
 const deleteUserSchema = z.object({
   password: z.string().min(1).max(200),
 }).strict();
+
+const adminInvitationSchema = z.object({
+  email: z.string().trim().email().max(254),
+}).strict();
+
+export async function createAdminInvitationHandler(req: Request, res: Response) {
+  const parsed = adminInvitationSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Invalid input", details: parsed.error.flatten() });
+  }
+
+  const result = await createAdminInvitation(parsed.data.email, req.user!.id);
+  if (result.outcome === "email_conflict") {
+    return res.status(409).json({ error: "An account with this email already exists" });
+  }
+  if (result.outcome === "mail_not_configured") {
+    return res.status(503).json({ error: "Admin invitation email is not configured" });
+  }
+  return res.status(201).json({ message: "Administrator invitation sent" });
+}
 
 const adminProfileSchema = z.object({
   name: z.string().trim().min(1).max(100),
