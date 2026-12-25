@@ -2,16 +2,32 @@ import { Resend } from "resend";
 
 const RESET_TTL_MINUTES = 30;
 
+function getMailConfig() {
+  const origin = process.env.CLIENT_ORIGIN?.trim();
+  const from = process.env.RESET_FROM_EMAIL?.trim();
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  return { origin, from, apiKey };
+}
+
+function logMailFailure(type: string, error?: unknown) {
+  if (error instanceof Error) {
+    console.error(`${type} email was not sent`, { error: error.message });
+    return;
+  }
+  if (error && typeof error === "object" && "message" in error) {
+    console.error(`${type} email was not sent`, { error: String(error.message) });
+    return;
+  }
+  console.error(`${type} email was not sent`);
+}
+
 export function passwordResetMailConfigured() {
-  return Boolean(
-    process.env.RESEND_API_KEY && process.env.RESET_FROM_EMAIL && process.env.CLIENT_ORIGIN,
-  );
+  const { origin, from, apiKey } = getMailConfig();
+  return Boolean(origin && from && apiKey);
 }
 
 export async function sendPasswordResetEmail(to: string, rawToken: string) {
-  const origin = process.env.CLIENT_ORIGIN;
-  const from = process.env.RESET_FROM_EMAIL;
-  const apiKey = process.env.RESEND_API_KEY;
+  const { origin, from, apiKey } = getMailConfig();
   if (!origin || !from || !apiKey) return false;
 
   const link = new URL("/reset-password", origin);
@@ -31,20 +47,18 @@ export async function sendPasswordResetEmail(to: string, rawToken: string) {
       ].join("\n\n"),
     });
     if (error) {
-      console.error("Password reset email was not sent");
+      logMailFailure("Password reset", error);
       return false;
     }
     return true;
-  } catch {
-    console.error("Password reset email was not sent");
+  } catch (error) {
+    logMailFailure("Password reset", error);
     return false;
   }
 }
 
 export async function sendVerificationEmail(to: string, rawToken: string) {
-  const origin = process.env.CLIENT_ORIGIN;
-  const from = process.env.RESET_FROM_EMAIL;
-  const apiKey = process.env.RESEND_API_KEY;
+  const { origin, from, apiKey } = getMailConfig();
   if (!origin || !from || !apiKey) return false;
 
   const link = new URL("/register/verify", origin);
@@ -64,20 +78,18 @@ export async function sendVerificationEmail(to: string, rawToken: string) {
       ].join("\n\n"),
     });
     if (error) {
-      console.error("Verification email was not sent");
+      logMailFailure("Verification", error);
       return false;
     }
     return true;
-  } catch {
-    console.error("Verification email was not sent");
+  } catch (error) {
+    logMailFailure("Verification", error);
     return false;
   }
 }
 
 export async function sendAdminInvitationEmail(to: string, rawToken: string) {
-  const origin = process.env.CLIENT_ORIGIN;
-  const from = process.env.RESET_FROM_EMAIL;
-  const apiKey = process.env.RESEND_API_KEY;
+  const { origin, from, apiKey } = getMailConfig();
   if (!origin || !from || !apiKey) return false;
 
   const link = new URL("/accept-admin-invite", origin);
@@ -97,12 +109,12 @@ export async function sendAdminInvitationEmail(to: string, rawToken: string) {
       ].join("\n\n"),
     });
     if (error) {
-      console.error("Admin invitation email was not sent");
+      logMailFailure("Admin invitation", error);
       return false;
     }
     return true;
-  } catch {
-    console.error("Admin invitation email was not sent");
+  } catch (error) {
+    logMailFailure("Admin invitation", error);
     return false;
   }
 }

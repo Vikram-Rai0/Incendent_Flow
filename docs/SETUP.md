@@ -59,7 +59,7 @@ node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 | `PORT` | Optional. The code falls back to 4000 |
 | `CLIENT_ORIGIN` | Must match the web app's address exactly (`http://localhost:3000`) |
 | `NODE_ENV` | Optional. `production` makes the refresh cookie secure-only |
-| `RESEND_API_KEY`, `RESET_FROM_EMAIL` | Required together for forgot-password. `RESET_FROM_EMAIL` must be a sender Resend allows. Without both, reset requests return 503 for everyone |
+| `RESEND_API_KEY`, `RESET_FROM_EMAIL` | Required together for password reset, registration verification, and admin invitations. `RESET_FROM_EMAIL` must use a sender/domain approved by Resend. Use a verified domain in production; requests return 503 if delivery is not configured or fails. |
 | `SETUP_TOKEN` | Required for the one-time first-administrator page at `/setup`. Store this outside source control. |
 | `COOKIE_SAMESITE` | Use `lax` for same-site deployments or `none` with HTTPS for cross-site cookie deployments. |
 | `TRUST_PROXY` | Set to the reverse-proxy trust value (for example `loopback` or a proxy CIDR) in production. |

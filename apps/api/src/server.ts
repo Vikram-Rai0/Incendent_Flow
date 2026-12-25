@@ -64,6 +64,7 @@ import {
   updateUserHandler,
   createAdminInvitationHandler,
 } from "./modules/user/user.controller";
+import { passwordResetMailConfigured } from "./modules/auth/mailer";
 
 
 const clientOrigin = process.env.CLIENT_ORIGIN;
@@ -111,7 +112,10 @@ app.use((req, res, next) => {
 });
 
 // REST routes
-app.get("/health", (_req, res) => res.status(200).json({ status: "OK" }));
+app.get("/health", (_req, res) => res.status(200).json({
+  status: "OK",
+  mailConfigured: passwordResetMailConfigured(),
+}));
 app.get("/auth/setup", setupStatusHandler);
 app.post("/auth/setup", setupIpLimiter, setupHandler);
 app.post("/auth/register", registerIpLimiter, registerEmailLimiter, registerHandler);
