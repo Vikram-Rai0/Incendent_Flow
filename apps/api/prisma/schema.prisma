@@ -42,6 +42,7 @@ model User {
   name               String
   role               Role                @default(RESPONDER)
   tokenVersion       Int                 @default(0)
+  isVerified         Boolean             @default(false)
   emailVerifiedAt    DateTime?
   createdAt          DateTime            @default(now())
   disabledAt         DateTime?
@@ -49,6 +50,20 @@ model User {
   incidentResponders IncidentResponder[]
   passwordResetTokens PasswordResetToken[]
   refreshSessions    RefreshSession[]
+  verificationCodes  VerificationCode[]
+}
+
+model VerificationCode {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model PendingSignup {

@@ -4,7 +4,9 @@
 
 import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { ApiError } from "@/lib/api";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import AuthShell, {
   errorBoxClass,
@@ -15,6 +17,7 @@ import AuthShell, {
 
 export default function LoginPage() {
   const { login } = useAuth();
+  const router = useRouter();
 
   // Form field values
   const [email, setEmail] = useState("");
@@ -34,6 +37,13 @@ export default function LoginPage() {
       await login(email, password);
       // login() handles the redirect to /incidents on success
     } catch (err) {
+      if (err instanceof ApiError && err.status === 403) {
+        const body = err.body as { code?: string } | undefined;
+        if (body?.code === "EMAIL_NOT_VERIFIED") {
+          router.push(`/register/verify?email=${encodeURIComponent(email)}`);
+          return;
+        }
+      }
       // Show the error message from the API (e.g. "Invalid email or password")
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {

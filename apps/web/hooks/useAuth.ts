@@ -30,7 +30,13 @@ export function useAuth() {
 
   // Register creates a pending signup; verification completes account creation
   async function register(email: string, password: string, name: string) {
-    await authApi.register(email, password, name);
+    return authApi.register(email, password, name);
+  }
+
+  async function verifyEmail(email: string, code: string) {
+    const result = await authApi.verifyEmail(email, code);
+    setAuth(result.user, result.accessToken);
+    router.push("/dashboard");
   }
 
   // Log the user out
@@ -66,6 +72,7 @@ export function useAuth() {
     setAuth,
     login,
     register,
+    verifyEmail,
     logout,
     refreshSession,
   };

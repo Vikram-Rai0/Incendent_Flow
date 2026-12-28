@@ -48,8 +48,8 @@ export const setupSchema = z.object({
 }).strict();
 
 export const verifyEmailSchema = z.object({
-    token: z.string().trim().min(20).max(200),
-    password: passwordSchema("Password must not exceed 72 bytes"),
+    email: z.string().trim().email().transform((value) => value.toLowerCase()),
+    code: z.string().trim().regex(/^\d{6}$/, "Code must be 6 digits"),
 }).strict();
 
 export const resendVerificationSchema = z.object({

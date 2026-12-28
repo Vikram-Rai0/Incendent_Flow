@@ -225,7 +225,7 @@ export function NotificationMenu() {
         aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}
         aria-expanded={open}
         aria-controls="notification-panel"
-        className="btn btn-ghost h-10 w-10 min-h-10 relative rounded-full border border-border bg-field"
+        className="btn btn-ghost h-10 w-10 min-h-10 relative rounded-full border-0 bg-transparent"
       >
         <Bell className="h-4 w-4" aria-hidden />
         <span className="sr-only" aria-live="polite">

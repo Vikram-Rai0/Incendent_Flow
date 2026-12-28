@@ -27,7 +27,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
       aria-label={`Switch to ${nextTheme} mode`}
       title={`Switch to ${nextTheme} mode`}
       aria-pressed={pref === "dark"}
-      className={`btn btn-ghost h-10 w-10 min-h-10 rounded-full border border-border bg-field ${className}`}
+      className={`btn btn-ghost h-10 w-10 min-h-10 rounded-md border border-border bg-field ${className}`}
     >
       <Icon className="h-4 w-4" aria-hidden />
     </button>

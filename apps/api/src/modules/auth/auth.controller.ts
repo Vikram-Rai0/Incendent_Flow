@@ -44,8 +44,12 @@ export async function registerHandler(req: Request, res: Response) {
   if (result.outcome === "send_failed") {
     return res.status(503).json({ error: "Verification email could not be sent" });
   }
+  if (result.outcome === "email_conflict") {
+    return res.status(409).json({ error: "An account with this email already exists" });
+  }
   return res.status(202).json({
-    message: "If the email is eligible, a verification link has been sent.",
+    requiresVerification: true,
+    email: email,
   });
 }
 
@@ -63,6 +67,12 @@ async function handleLogin(req: Request, res: Response, requiredRole?: "ADMIN") 
 
   if (result.outcome === "invalid") {
     return res.status(401).json({ error: "Invalid email or password" });
+  }
+  if (result.outcome === "email_not_verified") {
+    return res.status(403).json({
+      error: "Email is not verified",
+      code: "EMAIL_NOT_VERIFIED",
+    });
   }
 
   // Refresh token goes in an httpOnly cookie - never accessible to JS, never in the JSON body
@@ -119,11 +129,10 @@ export async function setupHandler(req: Request, res: Response) {
 export async function verifyEmailHandler(req: Request, res: Response) {
   const parsed = verifyEmailSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid input", details: parsed.error.flatten() });
-  const result = await verifyEmail(parsed.data.token, parsed.data.password);
-  if (result.outcome === "invalid") return res.status(400).json({ error: "This verification link is invalid or has expired" });
-  if (result.outcome === "password_mismatch") return res.status(403).json({ error: "Password does not match the signup" });
-  if (result.outcome === "conflict") return res.status(409).json({ error: "An account with this email already exists" });
-  return res.status(201).json({ user: result.user });
+  const result = await verifyEmail(parsed.data.email, parsed.data.code);
+  if (result.outcome === "invalid") return res.status(400).json({ error: "The verification code is invalid, expired, or has too many failed attempts" });
+  setRefreshCookie(res, result.refreshToken);
+  return res.status(200).json({ accessToken: result.accessToken, user: result.user });
 }
 
 export async function resendVerificationHandler(req: Request, res: Response) {
@@ -133,7 +142,14 @@ export async function resendVerificationHandler(req: Request, res: Response) {
   if (result.outcome === "send_failed") {
     return res.status(503).json({ error: "Verification email could not be sent" });
   }
-  return res.status(200).json({ message: "If a pending signup exists, a new verification link has been sent." });
+  if (result.outcome === "cooldown") {
+    return res.status(429).json({
+      error: "Please wait before requesting another code",
+      code: "OTP_COOLDOWN",
+      retryAfterSeconds: result.retryAfterSeconds,
+    });
+  }
+  return res.status(200).json({ message: "A new verification code has been sent." });
 }
 
 

@@ -121,6 +121,7 @@ app.post("/auth/setup", setupIpLimiter, setupHandler);
 app.post("/auth/register", registerIpLimiter, registerEmailLimiter, registerHandler);
 app.post("/auth/verify-email", verifyIpLimiter, verifyEmailHandler);
 app.post("/auth/resend-verification", resendVerificationIpLimiter, resendVerificationEmailLimiter, resendVerificationHandler);
+app.post("/auth/resend-otp", resendVerificationIpLimiter, resendVerificationEmailLimiter, resendVerificationHandler);
 app.post("/auth/forgot-password", forgotPasswordIpLimiter, forgotPasswordEmailLimiter, forgotPasswordHandler);
 app.post("/auth/reset-password", resetPasswordLimiter, resetPasswordHandler);
 app.post("/auth/accept-admin-invite", resetPasswordLimiter, acceptAdminInviteHandler);

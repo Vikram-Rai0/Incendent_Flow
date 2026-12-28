@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { setupSchema, registerSchema, verifyEmailSchema } from "./auth.schemas";
+import { setupSchema, registerSchema, verifyEmailSchema, resendVerificationSchema } from "./auth.schemas";
 import { setupFirstAdmin } from "./auth.service";
 import { prisma } from "../../db/prisma";
 
@@ -65,7 +65,9 @@ test("registration and verification schemas enforce password bytes and strict fi
     password: "A secure password",
     name: "Tester",
   }).success, true);
-  assert.equal(verifyEmailSchema.safeParse({ token: "x".repeat(20), password: "A secure password" }).success, true);
-  assert.equal(verifyEmailSchema.safeParse({ token: "x".repeat(20), password: "A secure password", role: "ADMIN" }).success, false);
+  assert.equal(verifyEmailSchema.safeParse({ email: "Test@Example.com", code: "123456" }).success, true);
+  assert.equal(verifyEmailSchema.safeParse({ email: "test@example.com", code: "12345" }).success, false);
+  assert.equal(verifyEmailSchema.safeParse({ email: "test@example.com", code: "123456", role: "ADMIN" }).success, false);
+  assert.equal(resendVerificationSchema.safeParse({ email: "Test@Example.com" }).success, true);
 });
 

@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from "crypto";
+import { createHash, randomBytes, randomInt, timingSafeEqual } from "crypto";
 import { resolveMx } from "dns/promises";
 import { Prisma } from "@prisma/client";
 import bcrypt from "bcrypt";
@@ -11,9 +11,19 @@ import { disconnectUserSockets } from "../../realtime/broadcaster";
 const SALT_ROUNDS = 12;
 const RESET_TTL_MS = 30 * 60 * 1000;
 const ADMIN_INVITE_TTL_MS = 24 * 60 * 60 * 1000;
+const OTP_TTL_MS = 10 * 60 * 1000;
+const OTP_COOLDOWN_MS = 60 * 1000;
 
 function hashResetToken(rawToken: string) {
   return createHash("sha256").update(rawToken).digest("hex");
+}
+
+function hashOtp(code: string) {
+  return createHash("sha256").update(code).digest("hex");
+}
+
+function generateOtp() {
+  return String(randomInt(100000, 1000000));
 }
 
 function constantTokenMatch(provided: string, expected: string) {
@@ -83,6 +93,8 @@ export async function acceptAdminInvitation(token: string, name: string, passwor
           name,
           passwordHash,
           role: "ADMIN",
+          isVerified: true,
+          emailVerifiedAt: new Date(),
         },
       });
       await tx.adminInvitation.update({
@@ -133,6 +145,7 @@ export async function setupFirstAdmin(setupToken: string, email: string, passwor
           passwordHash,
           name,
           role: "ADMIN",
+          isVerified: true,
           emailVerifiedAt: new Date(),
         },
       });
@@ -151,97 +164,145 @@ export async function setupFirstAdmin(setupToken: string, email: string, passwor
 }
 
 export async function registerUser(email: string, password: string, name: string) {
-  const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-  if (existing) return { outcome: "accepted" as const };
-
+  const normalizedEmail = email.trim().toLowerCase();
+  const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+  if (existing) {
+    if (existing.isVerified) return { outcome: "email_conflict" as const };
+    const resendResult = await resendVerification(normalizedEmail);
+    if (resendResult.outcome === "send_failed") {
+      return { outcome: "send_failed" as const };
+    }
+    return { outcome: "accepted" as const };
+  }
   if (!(await hasMxRecord(email))) return { outcome: "invalid_domain" as const };
 
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-  const rawToken = randomBytes(32).toString("base64url");
-  const tokenHash = hashResetToken(rawToken);
-  const signup = await prisma.pendingSignup.upsert({
-    where: { email },
-    update: {
-      name,
-      passwordHash,
-      tokenHash,
-      expiresAt: new Date(Date.now() + 30 * 60 * 1000),
-      usedAt: null,
-    },
-    create: {
-      email,
-      name,
-      passwordHash,
-      tokenHash,
-      expiresAt: new Date(Date.now() + 30 * 60 * 1000),
-    },
-  });
+  const code = generateOtp();
 
-  const sent = await sendVerificationEmail(email, rawToken);
+  try {
+    const user = await prisma.user.create({
+      data: {
+        email: normalizedEmail,
+        name,
+        passwordHash,
+        role: "RESPONDER",
+        isVerified: false,
+      },
+    });
+    await prisma.verificationCode.deleteMany({ where: { userId: user.id } });
+    await prisma.verificationCode.create({
+      data: {
+        userId: user.id,
+        codeHash: hashOtp(code),
+        expiresAt: new Date(Date.now() + OTP_TTL_MS),
+      },
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return { outcome: "email_conflict" as const };
+    }
+    throw error;
+  }
+
+  const sent = await sendVerificationEmail(normalizedEmail, code);
   if (!sent) {
-    await prisma.pendingSignup.delete({ where: { id: signup.id } });
     return { outcome: "send_failed" as const };
   }
   return { outcome: "accepted" as const };
 }
 
-export async function verifyEmail(rawToken: string, password: string) {
-  const tokenHash = hashResetToken(rawToken);
+export async function verifyEmail(email: string, code: string) {
+  const normalizedEmail = email.trim().toLowerCase();
+  const codeHash = hashOtp(code);
+
   try {
     const user = await prisma.$transaction(async (tx) => {
-      const pending = await tx.pendingSignup.findUnique({ where: { tokenHash } });
-      if (!pending || pending.usedAt || pending.expiresAt <= new Date()) {
+      const found = await tx.user.findUnique({
+        where: { email: normalizedEmail },
+        include: { verificationCodes: { orderBy: { createdAt: "desc" }, take: 1 } },
+      });
+      if (!found || found.isVerified) throw new Error("VERIFY_INVALID");
+
+      const record = found.verificationCodes[0];
+      if (!record || record.expiresAt <= new Date() || record.attempts >= 3) {
+        if (record) await tx.verificationCode.delete({ where: { id: record.id } });
         throw new Error("VERIFY_INVALID");
       }
-      const matches = await bcrypt.compare(password, pending.passwordHash);
-      if (!matches) throw new Error("VERIFY_PASSWORD_MISMATCH");
-      const existing = await tx.user.findUnique({ where: { email: pending.email } });
-      if (existing) throw new Error("VERIFY_CONFLICT");
 
-      const created = await tx.user.create({
-        data: {
-          email: pending.email,
-          name: pending.name,
-          passwordHash: pending.passwordHash,
-          role: "RESPONDER",
-          emailVerifiedAt: new Date(),
-        },
+      if (record.codeHash !== codeHash) {
+        const attempts = record.attempts + 1;
+        if (attempts >= 3) {
+          await tx.verificationCode.delete({ where: { id: record.id } });
+        } else {
+          await tx.verificationCode.update({
+            where: { id: record.id },
+            data: { attempts },
+          });
+        }
+        throw new Error("VERIFY_INVALID");
+      }
+
+      await tx.verificationCode.delete({ where: { id: record.id } });
+      return tx.user.update({
+        where: { id: found.id },
+        data: { isVerified: true, emailVerifiedAt: new Date() },
       });
-      await tx.pendingSignup.update({
-        where: { id: pending.id },
-        data: { usedAt: new Date() },
-      });
-      return created;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
     const { passwordHash: _passwordHash, ...safeUser } = user;
-    return { outcome: "verified" as const, user: safeUser };
+    const accessToken = signAccessToken({
+      userId: user.id,
+      role: user.role,
+      tokenVersion: user.tokenVersion,
+    });
+    const sessionId = randomBytes(16).toString("hex");
+    const refreshToken = signRefreshToken({
+      userId: user.id,
+      tokenVersion: user.tokenVersion,
+      sessionId,
+    });
+    await prisma.refreshSession.create({
+      data: {
+        id: sessionId,
+        userId: user.id,
+        tokenHash: hashResetToken(refreshToken),
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      },
+    });
+    return { outcome: "verified" as const, user: safeUser, accessToken, refreshToken };
   } catch (error) {
     if (error instanceof Error && error.message === "VERIFY_INVALID") return { outcome: "invalid" as const };
-    if (error instanceof Error && error.message === "VERIFY_PASSWORD_MISMATCH") return { outcome: "password_mismatch" as const };
-    if (error instanceof Error && error.message === "VERIFY_CONFLICT") return { outcome: "conflict" as const };
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return { outcome: "conflict" as const };
     throw error;
   }
 }
 
 export async function resendVerification(email: string) {
-  const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-  if (!existing) {
-    const pending = await prisma.pendingSignup.findUnique({ where: { email } });
-    if (pending && !pending.usedAt) {
-      const rawToken = randomBytes(32).toString("base64url");
-      await prisma.pendingSignup.update({
-        where: { id: pending.id },
-        data: {
-          tokenHash: hashResetToken(rawToken),
-          expiresAt: new Date(Date.now() + 30 * 60 * 1000),
-        },
-      });
-      const sent = await sendVerificationEmail(email, rawToken);
-      if (!sent) return { outcome: "send_failed" as const };
-    }
+  const normalizedEmail = email.trim().toLowerCase();
+  const user = await prisma.user.findUnique({
+    where: { email: normalizedEmail },
+    include: { verificationCodes: { orderBy: { createdAt: "desc" }, take: 1 } },
+  });
+  if (!user || user.isVerified) return { outcome: "accepted" as const };
+
+  const latest = user.verificationCodes[0];
+  if (latest && latest.createdAt.getTime() + OTP_COOLDOWN_MS > Date.now()) {
+    return {
+      outcome: "cooldown" as const,
+      retryAfterSeconds: Math.ceil((latest.createdAt.getTime() + OTP_COOLDOWN_MS - Date.now()) / 1000),
+    };
   }
+
+  const code = generateOtp();
+  await prisma.verificationCode.deleteMany({ where: { userId: user.id } });
+  await prisma.verificationCode.create({
+    data: {
+      userId: user.id,
+      codeHash: hashOtp(code),
+      expiresAt: new Date(Date.now() + OTP_TTL_MS),
+    },
+  });
+  const sent = await sendVerificationEmail(normalizedEmail, code);
+  if (!sent) return { outcome: "send_failed" as const };
   return { outcome: "accepted" as const };
 }
 
@@ -325,7 +386,14 @@ export async function loginUser(email: string, password: string, requiredRole?: 
   }
 
   const passwordMatches = await bcrypt.compare(password, user.passwordHash);
-  if (!passwordMatches || user.disabledAt || !user.emailVerifiedAt || (requiredRole && user.role !== requiredRole)) {
+  if (!passwordMatches || user.disabledAt) {
+    return { outcome: "invalid" as const };
+  }
+  if (!user.isVerified || !user.emailVerifiedAt) {
+    await resendVerification(user.email);
+    return { outcome: "email_not_verified" as const };
+  }
+  if (requiredRole && user.role !== requiredRole) {
     return { outcome: "invalid" as const };
   }
 
@@ -405,7 +473,7 @@ export async function refreshAccessToken(refreshToken: string) {
       }
 
       const user = await tx.user.findUnique({ where: { id: payload.userId } });
-      if (!user || user.disabledAt || user.tokenVersion !== payload.tokenVersion) {
+      if (!user || user.disabledAt || (!user.isVerified && !user.emailVerifiedAt) || user.tokenVersion !== payload.tokenVersion) {
         throw new Error("REFRESH_INVALID");
       }
 

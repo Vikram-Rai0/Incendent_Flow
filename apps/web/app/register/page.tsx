@@ -2,7 +2,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { authApi } from "@/lib/api";
 import Link from "next/link";
@@ -15,7 +15,7 @@ import AuthShell, {
 } from "@/components/auth/authShell";
 
 export default function RegisterPage() {
-  const { register } = useAuth();
+  const { register, verifyEmail } = useAuth();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -26,6 +26,16 @@ export default function RegisterPage() {
   const [submitted, setSubmitted] = useState(false);
   const [resending, setResending] = useState(false);
   const [resent, setResent] = useState(false);
+  const [code, setCode] = useState("");
+  const [resendSeconds, setResendSeconds] = useState(0);
+
+  useEffect(() => {
+    if (resendSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendSeconds((seconds) => Math.max(0, seconds - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendSeconds]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -36,6 +46,7 @@ export default function RegisterPage() {
       await register(email, password, name);
       setSubmitted(true);
       setResent(false);
+      setResendSeconds(60);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed");
     } finally {
@@ -44,16 +55,31 @@ export default function RegisterPage() {
   }
 
   async function resendVerification() {
+    if (resendSeconds > 0) return;
     setResending(true);
     setError(null);
     setResent(false);
     try {
       await authApi.resendVerification(email);
       setResent(true);
+      setResendSeconds(60);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not resend verification email");
     } finally {
       setResending(false);
+    }
+  }
+
+  async function handleVerify(event: React.FormEvent) {
+    event.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      await verifyEmail(email, code);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Verification failed");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -71,20 +97,41 @@ export default function RegisterPage() {
 
       {submitted && (
         <div className="mt-6 rounded-md border border-primary/30 bg-primary/5 p-4 text-sm">
-          <p>Check your email for a verification link. It expires in 30 minutes.</p>
-          {resent && <p className="mt-2 text-primary">A new verification link has been sent.</p>}
+          <p>Enter the 6-digit code sent to <strong>{email}</strong>. It expires in 10 minutes.</p>
+          {resent && <p className="mt-2 text-primary">A new verification code has been sent.</p>}
+          <form onSubmit={handleVerify} className="mt-4 space-y-3">
+            <input
+              aria-label="6-digit verification code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              value={code}
+              onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+              placeholder="000000"
+              required
+              className={`${inputClass} text-center text-2xl tracking-[0.4em]`}
+            />
+            <button type="submit" disabled={loading || code.length !== 6} className={primaryButtonClass}>
+              {loading ? "Verifying..." : "Verify email"}
+            </button>
+          </form>
           <button
             type="button"
             onClick={resendVerification}
-            disabled={resending}
+            disabled={resending || resendSeconds > 0}
             className="mt-3 font-medium text-primary hover:underline disabled:opacity-60"
           >
-            {resending ? "Sending..." : "Resend verification email"}
+            {resending
+              ? "Sending..."
+              : resendSeconds > 0
+                ? `Resend code in ${resendSeconds}s`
+                : "Resend code"}
           </button>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
+      {!submitted && <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
         <div className="space-y-1.5">
           <label htmlFor="name" className={labelClass}>
             Full name
@@ -155,7 +202,7 @@ export default function RegisterPage() {
         >
           {loading ? "Creating account..." : "Create account"}
         </button>
-      </form>
+      </form>}
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
         Already have an account?{" "}

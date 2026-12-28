@@ -61,9 +61,6 @@ export async function sendVerificationEmail(to: string, rawToken: string) {
   const { origin, from, apiKey } = getMailConfig();
   if (!origin || !from || !apiKey) return false;
 
-  const link = new URL("/register/verify", origin);
-  link.hash = new URLSearchParams({ token: rawToken }).toString();
-
   try {
     const resend = new Resend(apiKey);
     const { error } = await resend.emails.send({
@@ -72,9 +69,8 @@ export async function sendVerificationEmail(to: string, rawToken: string) {
       subject: "Verify your IncidentFlow email",
       text: [
         "Confirm this email address to finish creating your IncidentFlow account.",
-        "This verification link works once and expires in 30 minutes:",
-        link.toString(),
-        "You will be asked to enter your password again to complete signup.",
+        `Your 6-digit verification code is: ${rawToken}`,
+        "This code expires in 10 minutes.",
       ].join("\n\n"),
     });
     if (error) {

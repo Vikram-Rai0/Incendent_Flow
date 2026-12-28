@@ -58,17 +58,17 @@ export const authApi = {
             body: JSON.stringify({ setupToken, email, password, name }),
         }),
     register: (email: string, password: string, name: string) =>
-        request<{ message: string }>("/auth/register", {
+        request<{ requiresVerification: true; email: string }>("/auth/register", {
             method: "POST",
             body: JSON.stringify({ email, password, name }),
         }),
-    verifyEmail: (token: string, password: string) =>
-        request<{ user: User }>("/auth/verify-email", {
+    verifyEmail: (email: string, code: string) =>
+        request<{ accessToken: string; user: User }>("/auth/verify-email", {
             method: "POST",
-            body: JSON.stringify({ token, password }),
+            body: JSON.stringify({ email, code }),
         }),
     resendVerification: (email: string) =>
-        request<{ message: string }>("/auth/resend-verification", {
+        request<{ message: string }>("/auth/resend-otp", {
             method: "POST",
             body: JSON.stringify({ email }),
         }),
