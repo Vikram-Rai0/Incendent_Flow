@@ -15,6 +15,7 @@ import { StatusPill } from "@/components/incidents/StatusBadge";
 import { STATUS_LABELS, STATUS_ORDER } from "@/lib/statemachine";
 import { Avatar, incidentSpine, PANEL, SEVERITY, SeverityChip, shortId } from "@/components/ui/kit";
 import { useAuth } from "@/hooks/useAuth";
+import { useDelayedLoading } from "@/hooks/useDelayedLoading";
 
 const SEVERITIES = ["SEV1", "SEV2", "SEV3", "SEV4"] as const;
 
@@ -82,6 +83,7 @@ export default function IncidentsPage() {
   const [editDescription, setEditDescription] = useState("");
   const [editSeverity, setEditSeverity] = useState<Incident["severity"]>("SEV3");
   const isAdmin = user?.role === "ADMIN";
+  const showLoading = useDelayedLoading(loading);
 
   // Load all incidents when the page mounts
   useEffect(() => {
@@ -199,10 +201,29 @@ export default function IncidentsPage() {
     }
   }
 
-  if (loading) {
+  if (showLoading) {
     return (
-      <div className="flex items-center justify-center py-20">
-        <p className="text-sm text-muted-foreground">Loading incidents...</p>
+      <div role="status" className="mx-auto max-w-[1600px] space-y-5">
+        <span className="sr-only">Loading incidents</span>
+        <div className="flex items-end justify-between">
+          <div className="space-y-2">
+            <span className="skeleton h-8 w-40" />
+            <span className="skeleton h-4 w-28" />
+          </div>
+          <span className="skeleton h-11 w-36 rounded-md" />
+        </div>
+        <div className={`${PANEL} divide-y divide-border`}>
+          {[0, 1, 2, 3, 4].map((n) => (
+            <div key={n} className="skeleton-card grid gap-3 px-4 py-4 sm:grid-cols-[minmax(10rem,1fr)_8rem_8rem]">
+              <div className="space-y-2">
+                <span className="skeleton h-5 w-2/3" />
+                <span className="skeleton h-3 w-1/2" />
+              </div>
+              <span className="skeleton h-6 w-20" />
+              <span className="skeleton h-6 w-24" />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }

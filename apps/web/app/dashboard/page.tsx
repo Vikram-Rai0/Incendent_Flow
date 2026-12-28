@@ -26,6 +26,7 @@ import {
   shortId,
   timeAgo,
 } from "@/components/ui/kit";
+import { useDelayedLoading } from "@/hooks/useDelayedLoading";
 
 const PAGE_SIZE = 6;
 
@@ -48,6 +49,7 @@ export default function DashboardPage() {
   const [tab, setTab] = useState<Tab>("active");
   const [pages, setPages] = useState<Record<Tab, number>>({ active: 1, resolved: 1 });
   const [now, setNow] = useState(() => Date.now());
+  const showLoading = useDelayedLoading(loading);
 
   useEffect(() => {
     async function load() {
@@ -68,7 +70,7 @@ export default function DashboardPage() {
     return () => clearInterval(t);
   }, []);
 
-  if (loading) {
+  if (showLoading) {
     return (
       <div role="status" className="mx-auto max-w-[1400px] space-y-8">
         <span className="sr-only">Loading dashboard</span>

@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { authApi } from "@/lib/api";
 import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
+import { useDelayedLoading } from "@/hooks/useDelayedLoading";
 import AuthShell, {
   errorBoxClass,
   inputClass,
@@ -28,6 +29,7 @@ export default function RegisterPage() {
   const [resent, setResent] = useState(false);
   const [code, setCode] = useState("");
   const [resendSeconds, setResendSeconds] = useState(0);
+  const showSpinner = useDelayedLoading(loading, 3000);
 
   useEffect(() => {
     if (resendSeconds <= 0) return;
@@ -39,6 +41,7 @@ export default function RegisterPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError(null);
 
@@ -48,14 +51,20 @@ export default function RegisterPage() {
       setResent(false);
       setResendSeconds(60);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Registration failed");
+      setError(
+        err instanceof Error
+          ? err.message === "Failed to fetch"
+            ? "Unable to connect. Check your network and try again."
+            : err.message
+          : "Registration failed",
+      );
     } finally {
       setLoading(false);
     }
   }
 
   async function resendVerification() {
-    if (resendSeconds > 0) return;
+    if (resending || resendSeconds > 0) return;
     setResending(true);
     setError(null);
     setResent(false);
@@ -64,7 +73,13 @@ export default function RegisterPage() {
       setResent(true);
       setResendSeconds(60);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not resend verification email");
+      setError(
+        err instanceof Error
+          ? err.message === "Failed to fetch"
+            ? "Unable to connect. Check your network and try again."
+            : err.message
+          : "Could not resend verification email",
+      );
     } finally {
       setResending(false);
     }
@@ -72,13 +87,19 @@ export default function RegisterPage() {
 
   async function handleVerify(event: React.FormEvent) {
     event.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError(null);
     try {
       await verifyEmail(email, code);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Verification failed");
-    } finally {
+      setError(
+        err instanceof Error
+          ? err.message === "Failed to fetch"
+            ? "Unable to connect. Check your network and try again."
+            : err.message
+          : "Verification failed",
+      );
       setLoading(false);
     }
   }
@@ -112,7 +133,7 @@ export default function RegisterPage() {
               required
               className={`${inputClass} text-center text-2xl tracking-[0.4em]`}
             />
-            <button type="submit" disabled={loading || code.length !== 6} className={primaryButtonClass}>
+            <button type="submit" disabled={loading || code.length !== 6} aria-busy={showSpinner} className={primaryButtonClass}>
               {loading ? "Verifying..." : "Verify email"}
             </button>
           </form>
@@ -120,6 +141,7 @@ export default function RegisterPage() {
             type="button"
             onClick={resendVerification}
             disabled={resending || resendSeconds > 0}
+            aria-busy={resending}
             className="mt-3 font-medium text-primary hover:underline disabled:opacity-60"
           >
             {resending
@@ -198,6 +220,7 @@ export default function RegisterPage() {
         <button
           type="submit"
           disabled={loading}
+          aria-busy={showSpinner}
           className={`${primaryButtonClass} mt-0.5`}
         >
           {loading ? "Creating account..." : "Create account"}

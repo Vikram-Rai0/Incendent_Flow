@@ -701,12 +701,24 @@
     }
   }
 
-  /* ===== Skeleton: loading placeholder (opacity pulse, no shimmer) ===== */
+  /* ===== Skeleton: fade-in shimmer for delayed loading states ===== */
   .skeleton {
     display: block;
     border-radius: var(--radius-sm);
     background: color-mix(in srgb, var(--foreground) 8%, transparent);
-    animation: if-pulse 1.4s ease-in-out infinite;
+    background-image: linear-gradient(
+      90deg,
+      transparent 0,
+      color-mix(in srgb, var(--surface) 65%, transparent) 50%,
+      transparent 100%
+    );
+    background-size: 200% 100%;
+    animation: if-skeleton-shimmer 1.25s ease-in-out infinite, if-skeleton-fade 180ms ease-out both;
+  }
+  .skeleton-card {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    animation: if-skeleton-fade 180ms ease-out both;
   }
   .skeleton-line {
     height: 0.75rem;
@@ -961,6 +973,24 @@
   0%,
   100% {
     opacity: 1;
+  }
+
+  @keyframes if-skeleton-shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+
+  @keyframes if-skeleton-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
   }
   50% {
     opacity: 0.55;

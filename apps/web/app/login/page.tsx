@@ -8,6 +8,7 @@ import { ApiError } from "@/lib/api";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
+import { useDelayedLoading } from "@/hooks/useDelayedLoading";
 import AuthShell, {
   errorBoxClass,
   inputClass,
@@ -27,9 +28,11 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false); // visual toggle only
+  const showSpinner = useDelayedLoading(loading, 3000);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault(); // prevent browser's default form submission
+    if (loading) return;
     setLoading(true);
     setError(null);
 
@@ -45,8 +48,13 @@ export default function LoginPage() {
         }
       }
       // Show the error message from the API (e.g. "Invalid email or password")
-      setError(err instanceof Error ? err.message : "Login failed");
-    } finally {
+      setError(
+        err instanceof Error
+          ? err.message === "Failed to fetch"
+            ? "Unable to connect. Check your network and try again."
+            : err.message
+          : "Login failed",
+      );
       setLoading(false);
     }
   }
@@ -122,6 +130,7 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={loading}
+          aria-busy={showSpinner}
           className={`${primaryButtonClass} mt-0.5`}
         >
           {loading ? "Signing in..." : "Sign in"}
